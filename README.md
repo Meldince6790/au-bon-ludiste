@@ -178,6 +178,8 @@ docker compose exec backend npm test
 
 Hors conteneur, si `.env` contient `DB_HOST=mariadb`, les tests se connectent à `127.0.0.1`. Ils imposent un `JWT_SECRET` de test en mémoire, distinct de la production. Ils ne tronquent jamais `au_bon_ludiste`.
 
+La CI GitHub Actions (`.github/workflows/ci.yml`) exécute `npm test` dans `backend/` (MariaDB `au_bon_ludiste_test` uniquement) et `npm run lint` + `npm run build` dans `frontend/`.
+
 ## Lancement hors Docker
 
 Prérequis : Node 22, MariaDB et Mongo accessibles. Dans `.env` : `DB_HOST=localhost` (ou `127.0.0.1`) et `MONGODB_URI=mongodb://localhost:27017/au_bon_ludiste`. Appliquer `schema.sql` / `seed.sql` sur la base métier si elle n’a pas été initialisée par Compose.
@@ -251,5 +253,4 @@ Le dénominateur d’occupation utilise les tables **actuellement** actives et l
 
 - Projet pédagogique : Docker sert le frontend en mode `dev`, pas un reverse proxy durci
 - Pas de compte client, pas de réservation de jeu, pas de plan de salle X/Y, pas de pourboire, pas de remboursement
-- Pas de CI dans le dépôt
 - `schema.sql` est un reset de développement, pas une migration de production
