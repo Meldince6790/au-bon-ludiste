@@ -94,7 +94,7 @@ Requête HTTP
 La ludothèque, la carte, les réservations, les tables / occupations, les commandes / règlements, l’authentification / personnel et les **statistiques** suivent déjà ce flux :
 `jeux.routes` / `typesJeu.routes` / `consommations.routes` / `categoriesConsommation.routes` / `formatsConsommation.routes` / `reservations.routes` / `horaires.routes` / `fermeturesExceptionnelles.routes` / `tables.routes` / `occupations.routes` / `commandes.routes` / `modesPaiement.routes` / `auth.routes` / `utilisateurs.routes` / `statistiques.routes`
 → contrôleurs correspondants → services → repositories → MariaDB (et MongoDB uniquement pour les snapshots).
-L’injection est manuelle dans `routes/index.js`.
+L’injection est manuelle dans `routes/index.js`, via la fabrique `createRouter(options)` appelée par `createApp(options)`. En production, `server.js` est le seul fichier qui appelle `listen()` : il fait `createApp()` sans options (Clock système, pool MariaDB de `config/mariadb.js`). Les tests HTTP injectent un pool dédié et, si besoin, une `FakeClock`.
 
 Routes techniques : `/`, `/health`, `/health/databases`.
 
@@ -198,3 +198,7 @@ Montants et pourcentages : **chaînes à 2 décimales**. Agrégats financiers en
 - `GET /api/statistiques/snapshots` : plus récent d’abord. `GET /:id` optionnel.
 - Mongo HS : live OK ; snapshots → 503.
 - Stockage : chaînes à 2 décimales pour montants et taux ; `generatedAt` Date Mongo.
+
+## Tests backend
+
+Suite persistante sous `backend/test/`, lancée depuis `backend/` par `npm test` (`node:test`, un fichier à la fois). HTTP réel via `fetch` et `createApp` sur un port éphémère ; MariaDB réelle exclusivement sur `au_bon_ludiste_test` (schema + seed, jamais la base de développement). Les helpers destructifs refusent de s’exécuter si `SELECT DATABASE()` n’est pas exactement `au_bon_ludiste_test`. Pas de Mongo, pas de Vitest/Jest/Supertest. Les scénarios temporels utilisent une `FakeClock` injectée, pas l’horloge système.

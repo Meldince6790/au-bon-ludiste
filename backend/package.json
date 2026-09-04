@@ -8,7 +8,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "create-admin": "node src/scripts/create-admin.js"
+    "create-admin": "node src/scripts/create-admin.js",
+    "test": "node --test --test-concurrency=1 --test-timeout=120000 test/*.test.js"
   },
   "engines": {
     "node": ">=22"
