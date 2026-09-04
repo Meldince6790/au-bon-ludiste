@@ -105,6 +105,8 @@ Grille récurrente, un enregistrement par jour de semaine.
 
 `jour_semaine` est unique.
 
+Si `ferme = 1`, `heure_ouverture` et `heure_fermeture` sont NULL. Si `ferme = 0`, les deux heures sont obligatoires.
+
 Convention des horaires :
 - `heure_fermeture > heure_ouverture` : fermeture le **même jour** (ex. 17:00 → 23:00) ;
 - `heure_fermeture < heure_ouverture` : fermeture **après minuit, le lendemain** (ex. 18:00 → 02:00).

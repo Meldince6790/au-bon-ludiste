@@ -119,8 +119,9 @@ CREATE TABLE horaire_hebdomadaire (
   CONSTRAINT chk_horaire_jour CHECK (jour_semaine BETWEEN 1 AND 7),
   -- Pas de contrainte heure_fermeture > heure_ouverture : 18:00 → 02:00 est valide.
   CONSTRAINT chk_horaire_ouvert CHECK (
-    ferme = 1
-    OR (heure_ouverture IS NOT NULL AND heure_fermeture IS NOT NULL)
+    (ferme = 1 AND heure_ouverture IS NULL AND heure_fermeture IS NULL)
+    OR
+    (ferme = 0 AND heure_ouverture IS NOT NULL AND heure_fermeture IS NOT NULL)
   )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
