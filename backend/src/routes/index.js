@@ -30,10 +30,17 @@ const ReservationRepository = require('../repositories/ReservationRepository');
 const HoraireHebdomadaireRepository = require('../repositories/HoraireHebdomadaireRepository');
 const FermetureExceptionnelleRepository = require('../repositories/FermetureExceptionnelleRepository');
 const TableBarRepository = require('../repositories/TableBarRepository');
+const OccupationTableRepository = require('../repositories/OccupationTableRepository');
+const TableBarService = require('../services/TableBarService');
+const OccupationTableService = require('../services/OccupationTableService');
+const TableBarController = require('../controllers/TableBarController');
+const OccupationTableController = require('../controllers/OccupationTableController');
 const Clock = require('../utils/clock');
 const createReservationsRouter = require('./reservations.routes');
 const createHorairesRouter = require('./horaires.routes');
 const createFermeturesExceptionnellesRouter = require('./fermeturesExceptionnelles.routes');
+const createTablesRouter = require('./tables.routes');
+const createOccupationsRouter = require('./occupations.routes');
 
 const router = express.Router();
 
@@ -76,7 +83,9 @@ const fermetureExceptionnelleRepository = new FermetureExceptionnelleRepository(
   mariadb.pool,
 );
 const tableBarRepository = new TableBarRepository(mariadb.pool);
+const occupationTableRepository = new OccupationTableRepository(mariadb.pool);
 const reservationRepository = new ReservationRepository(mariadb.pool);
+const clock = new Clock();
 const horaireHebdomadaireService = new HoraireHebdomadaireService(
   horaireHebdomadaireRepository,
 );
@@ -88,7 +97,19 @@ const reservationService = new ReservationService(
   horaireHebdomadaireRepository,
   fermetureExceptionnelleRepository,
   tableBarRepository,
-  new Clock(),
+  clock,
+);
+const tableBarService = new TableBarService(
+  tableBarRepository,
+  occupationTableRepository,
+  reservationRepository,
+  clock,
+);
+const occupationTableService = new OccupationTableService(
+  occupationTableRepository,
+  tableBarRepository,
+  reservationRepository,
+  clock,
 );
 const horaireHebdomadaireController = new HoraireHebdomadaireController(
   horaireHebdomadaireService,
@@ -97,6 +118,10 @@ const fermetureExceptionnelleController = new FermetureExceptionnelleController(
   fermetureExceptionnelleService,
 );
 const reservationController = new ReservationController(reservationService);
+const tableBarController = new TableBarController(tableBarService);
+const occupationTableController = new OccupationTableController(
+  occupationTableService,
+);
 
 router.get('/', (_req, res) => {
   res.json({ message: 'API Au Bon Ludiste opérationnelle' });
@@ -124,5 +149,7 @@ router.use(
   '/api/fermetures-exceptionnelles',
   createFermeturesExceptionnellesRouter(fermetureExceptionnelleController),
 );
+router.use('/api/tables', createTablesRouter(tableBarController));
+router.use('/api/occupations', createOccupationsRouter(occupationTableController));
 
 module.exports = router;

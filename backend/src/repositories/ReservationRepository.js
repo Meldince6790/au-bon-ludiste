@@ -5,8 +5,8 @@ class ReservationRepository {
     this.database = database;
   }
 
-  async findById(reservationId) {
-    const [rows] = await this.database.query(
+  async findById(reservationId, executor = this.database) {
+    const [rows] = await executor.query(
       `SELECT reservation_id, nom, email, telephone, date_reservation, heure_arrivee,
               nombre_personnes, statut, motif_refus, motif_annulation, annulee_par,
               table_bar_id, date_creation
@@ -15,6 +15,36 @@ class ReservationRepository {
       { reservationId },
     );
     return rows[0] || null;
+  }
+
+  async findByIdForUpdate(reservationId, executor) {
+    const [rows] = await executor.query(
+      `SELECT reservation_id, nom, email, telephone, date_reservation, heure_arrivee,
+              nombre_personnes, statut, motif_refus, motif_annulation, annulee_par,
+              table_bar_id, date_creation
+       FROM reservation
+       WHERE reservation_id = :reservationId
+       FOR UPDATE`,
+      { reservationId },
+    );
+    return rows[0] || null;
+  }
+
+  async findConfirmedFutureByTable(
+    tableBarId,
+    nowDatetime,
+    executor = this.database,
+  ) {
+    const [rows] = await executor.query(
+      `SELECT reservation_id, date_reservation, heure_arrivee
+       FROM reservation
+       WHERE table_bar_id = :tableBarId
+         AND statut = 'CONFIRMEE'
+         AND TIMESTAMP(date_reservation, heure_arrivee) > :nowDatetime
+       ORDER BY date_reservation, heure_arrivee, reservation_id`,
+      { tableBarId, nowDatetime },
+    );
+    return rows;
   }
 
   async findByTokenHash(tokenHash) {
@@ -89,7 +119,7 @@ class ReservationRepository {
     }
   }
 
-  async update(reservationId, fields) {
+  async update(reservationId, fields, executor = this.database) {
     const mapping = {
       statut: 'statut',
       motif_refus: 'motif_refus',
@@ -111,17 +141,17 @@ class ReservationRepository {
     }
 
     if (assignments.length === 0) {
-      return this.findById(reservationId);
+      return this.findById(reservationId, executor);
     }
 
     try {
-      await this.database.query(
+      await executor.query(
         `UPDATE reservation
          SET ${assignments.join(', ')}
          WHERE reservation_id = :reservationId`,
         params,
       );
-      return this.findById(reservationId);
+      return this.findById(reservationId, executor);
     } catch (error) {
       rethrowMysql(error);
     }
