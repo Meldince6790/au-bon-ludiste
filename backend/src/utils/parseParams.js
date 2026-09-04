@@ -52,9 +52,36 @@ function parseOptionalString(value) {
   return value.trim();
 }
 
+function parsePrix(value, label = 'prix') {
+  if (value === undefined || value === null || value === '') {
+    return undefined;
+  }
+
+  if (typeof value !== 'number' && typeof value !== 'string') {
+    throw new AppError(`${label} doit être numérique`, 400);
+  }
+
+  const raw = typeof value === 'number' ? String(value) : value.trim();
+
+  if (raw === '' || Number.isNaN(Number(raw))) {
+    throw new AppError(`${label} doit être numérique`, 400);
+  }
+
+  if (Number(raw) < 0 || raw.startsWith('-')) {
+    throw new AppError(`${label} ne peut pas être négatif`, 400);
+  }
+
+  if (!/^(?:0|[1-9]\d{0,5})(?:\.\d{1,2})?$/.test(raw)) {
+    throw new AppError(`${label} invalide`, 400);
+  }
+
+  return Number(raw).toFixed(2);
+}
+
 module.exports = {
   parseRequiredId,
   parseOptionalInteger,
   parseOptionalBoolean,
   parseOptionalString,
+  parsePrix,
 };

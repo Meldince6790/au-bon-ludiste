@@ -114,3 +114,17 @@ h1 {
   margin-bottom: 0;
   font-size: 0.95rem;
 }
+
+.format-list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.format-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
