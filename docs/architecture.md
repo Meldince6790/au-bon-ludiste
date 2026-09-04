@@ -1,6 +1,6 @@
 # Architecture technique
 
-Document de cadrage du socle. Les features métier exposées sont la **ludothèque**, la **carte des consommations**, les **réservations / horaires / fermetures exceptionnelles** et les **tables / occupations**.
+Document de cadrage du socle. Les features métier exposées sont la **ludothèque**, la **carte des consommations**, les **réservations / horaires / fermetures exceptionnelles**, les **tables / occupations** et les **commandes / règlements**.
 
 ## MVC
 
@@ -73,9 +73,20 @@ Requête HTTP
         ← res.status().json(...)
 ```
 
-La ludothèque, la carte, les réservations et les tables / occupations suivent déjà ce flux :
-`jeux.routes` / `typesJeu.routes` / `consommations.routes` / `categoriesConsommation.routes` / `formatsConsommation.routes` / `reservations.routes` / `horaires.routes` / `fermeturesExceptionnelles.routes` / `tables.routes` / `occupations.routes`
+La ludothèque, la carte, les réservations, les tables / occupations et les commandes / règlements suivent déjà ce flux :
+`jeux.routes` / `typesJeu.routes` / `consommations.routes` / `categoriesConsommation.routes` / `formatsConsommation.routes` / `reservations.routes` / `horaires.routes` / `fermeturesExceptionnelles.routes` / `tables.routes` / `occupations.routes` / `commandes.routes` / `modesPaiement.routes`
 → contrôleurs correspondants → services → repositories → MariaDB.
 L’injection est manuelle dans `routes/index.js`.
 
-Les autres domaines (commandes, paiements, statistiques) ne sont pas encore implémentés. Routes techniques : `/`, `/health`, `/health/databases`.
+Les statistiques et l’authentification ne sont pas encore implémentées. Routes techniques : `/`, `/health`, `/health/databases`.
+
+## Commandes et règlements
+
+- **Prix historique** : `ligne_commande.prix_unitaire` copie `format_consommation.prix` au moment de l’ajout (INSERT … SELECT SQL). Un changement de tarif ultérieur ne modifie pas les lignes existantes.
+- **Une ligne par format** : le schéma impose `UNIQUE (commande_id, format_consommation_id)`. Un second ajout du même format **incrémente la quantité** de la ligne existante.
+- **Montant total** : dénormalisé, recalculé en SQL après chaque mutation de ligne : `SUM(quantite * prix_unitaire)`. Jamais accepté depuis le client.
+- **DECIMAL / JSON** : les montants des commandes, lignes et règlements sont renvoyés en **chaînes à 2 décimales** (`"6.00"`). Les comparaisons métier utilisent des cents entiers ou des soustractions SQL `DECIMAL`, pas d’arithmétique flottante.
+- **Paiements fractionnés** : plusieurs règlements sont autorisés tant que leur somme ne dépasse pas `montant_total`. Pas de DELETE/PATCH de règlement (pas de remboursement dans le modèle).
+- **Clôture** : uniquement si `OUVERTE`, total > 0 et somme des règlements **exactement** égale au total. Ne ferme pas l’occupation.
+- **Annulation** : uniquement si `OUVERTE` et **aucun** règlement. Sinon refus, car le modèle ne gère pas les remboursements.
+- **Verrouillage** : `SELECT … FOR UPDATE` sur l’occupation à la création de commande, et sur la commande pour lignes, règlements, clôture et annulation, dans une transaction unique avec le recalcul / contrôle du reste à payer.

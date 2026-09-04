@@ -15,6 +15,22 @@ class FormatConsommationRepository {
     return rows[0] || null;
   }
 
+  async findWithDisponibilite(formatId, executor = this.database) {
+    const [rows] = await executor.query(
+      `SELECT f.format_consommation_id, f.consommation_id, f.libelle, f.prix, f.actif,
+              c.disponible AS consommation_disponible,
+              c.nom AS consommation_nom,
+              cat.actif AS categorie_actif
+       FROM format_consommation f
+       INNER JOIN consommation c ON c.consommation_id = f.consommation_id
+       INNER JOIN categorie_consommation cat
+         ON cat.categorie_consommation_id = c.categorie_consommation_id
+       WHERE f.format_consommation_id = :formatId`,
+      { formatId },
+    );
+    return rows[0] || null;
+  }
+
   async countActifs(consommationId, executor = this.database) {
     const [rows] = await executor.query(
       `SELECT COUNT(*) AS total

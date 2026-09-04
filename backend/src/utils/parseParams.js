@@ -163,6 +163,25 @@ function formatDateTime(date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
+function parseMontantPositif(value, label = 'montant') {
+  if (value === undefined || value === null || value === '') {
+    throw new AppError(`${label} est obligatoire`, 400);
+  }
+
+  const raw = typeof value === 'number' ? String(value) : String(value).trim();
+  if (!/^(?:0|[1-9]\d{0,5})(?:\.\d{1,2})?$/.test(raw)) {
+    throw new AppError(`${label} invalide`, 400);
+  }
+
+  const [euros, decimals = ''] = raw.split('.');
+  const normalized = `${euros}.${decimals.padEnd(2, '0')}`;
+  if (normalized === '0.00') {
+    throw new AppError(`${label} doit être supérieur à 0`, 400);
+  }
+
+  return normalized;
+}
+
 function parseTelephone(value) {
   const telephone = parseOptionalString(value);
   if (!telephone) {
@@ -192,4 +211,5 @@ module.exports = {
   parseTelephone,
   parseOptionalDateTime,
   formatDateTime,
+  parseMontantPositif,
 };
