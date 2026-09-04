@@ -1,11 +1,14 @@
 const express = require('express');
 
-function createCategoriesConsommationRouter(categorieConsommationController) {
+function createCategoriesConsommationRouter(
+  categorieConsommationController,
+  personnel = [],
+) {
   const router = express.Router();
 
   router.get('/', categorieConsommationController.listActives);
-  router.post('/', categorieConsommationController.create);
-  router.patch('/:id', categorieConsommationController.update);
+  router.post('/', ...personnel, categorieConsommationController.create);
+  router.patch('/:id', ...personnel, categorieConsommationController.update);
 
   return router;
 }

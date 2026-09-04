@@ -1,11 +1,11 @@
 const express = require('express');
 
-function createModesPaiementRouter(modePaiementController) {
+function createModesPaiementRouter(modePaiementController, personnel = []) {
   const router = express.Router();
 
-  router.get('/', modePaiementController.list);
-  router.post('/', modePaiementController.create);
-  router.patch('/:id', modePaiementController.update);
+  router.get('/', ...personnel, modePaiementController.list);
+  router.post('/', ...personnel, modePaiementController.create);
+  router.patch('/:id', ...personnel, modePaiementController.update);
 
   return router;
 }

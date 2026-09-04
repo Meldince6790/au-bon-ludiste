@@ -1,12 +1,12 @@
 const express = require('express');
 
-function createOccupationsRouter(occupationTableController) {
+function createOccupationsRouter(occupationTableController, personnel = []) {
   const router = express.Router();
 
-  router.get('/', occupationTableController.list);
-  router.post('/', occupationTableController.create);
-  router.get('/:id', occupationTableController.getById);
-  router.patch('/:id', occupationTableController.update);
+  router.get('/', ...personnel, occupationTableController.list);
+  router.post('/', ...personnel, occupationTableController.create);
+  router.get('/:id', ...personnel, occupationTableController.getById);
+  router.patch('/:id', ...personnel, occupationTableController.update);
 
   return router;
 }

@@ -51,6 +51,15 @@ const CommandeController = require('../controllers/CommandeController');
 const ModePaiementController = require('../controllers/ModePaiementController');
 const createCommandesRouter = require('./commandes.routes');
 const createModesPaiementRouter = require('./modesPaiement.routes');
+const JwtService = require('../services/JwtService');
+const AuthService = require('../services/AuthService');
+const UtilisateurService = require('../services/UtilisateurService');
+const UtilisateurRepository = require('../repositories/UtilisateurRepository');
+const AuthController = require('../controllers/AuthController');
+const UtilisateurController = require('../controllers/UtilisateurController');
+const { createAuthenticate, authorizeRoles } = require('../middleware/auth');
+const createAuthRouter = require('./auth.routes');
+const createUtilisateursRouter = require('./utilisateurs.routes');
 
 const router = express.Router();
 
@@ -150,6 +159,19 @@ const commandeService = new CommandeService(
 const commandeController = new CommandeController(commandeService);
 const modePaiementController = new ModePaiementController(modePaiementService);
 
+const utilisateurRepository = new UtilisateurRepository(mariadb.pool);
+const jwtService = new JwtService(process.env.JWT_SECRET, process.env.JWT_EXPIRES_IN);
+const authService = new AuthService(utilisateurRepository, jwtService);
+const utilisateurService = new UtilisateurService(utilisateurRepository);
+const authController = new AuthController(authService);
+const utilisateurController = new UtilisateurController(utilisateurService);
+const authenticate = createAuthenticate(utilisateurRepository, jwtService);
+const personnel = [
+  authenticate,
+  authorizeRoles('EMPLOYE', 'ADMINISTRATEUR'),
+];
+const admin = [authenticate, authorizeRoles('ADMINISTRATEUR')];
+
 router.get('/', (_req, res) => {
   res.json({ message: 'API Au Bon Ludiste opérationnelle' });
 });
@@ -159,26 +181,40 @@ router.get('/health/databases', (req, res, next) =>
   healthController.getDatabases(req, res, next),
 );
 
-router.use('/api/jeux', createJeuxRouter(jeuController));
-router.use('/api/types-jeu', createTypesJeuRouter(typeJeuController));
-router.use('/api/consommations', createConsommationsRouter(consommationController));
+router.use('/api/jeux', createJeuxRouter(jeuController, personnel));
+router.use('/api/types-jeu', createTypesJeuRouter(typeJeuController, personnel));
+router.use(
+  '/api/consommations',
+  createConsommationsRouter(consommationController, personnel),
+);
 router.use(
   '/api/formats-consommation',
-  createFormatsConsommationRouter(consommationController),
+  createFormatsConsommationRouter(consommationController, personnel),
 );
 router.use(
   '/api/categories-consommation',
-  createCategoriesConsommationRouter(categorieConsommationController),
+  createCategoriesConsommationRouter(categorieConsommationController, personnel),
 );
-router.use('/api/reservations', createReservationsRouter(reservationController));
-router.use('/api/horaires', createHorairesRouter(horaireHebdomadaireController));
+router.use(
+  '/api/reservations',
+  createReservationsRouter(reservationController, personnel),
+);
+router.use('/api/horaires', createHorairesRouter(horaireHebdomadaireController, personnel));
 router.use(
   '/api/fermetures-exceptionnelles',
-  createFermeturesExceptionnellesRouter(fermetureExceptionnelleController),
+  createFermeturesExceptionnellesRouter(fermetureExceptionnelleController, personnel),
 );
-router.use('/api/tables', createTablesRouter(tableBarController));
-router.use('/api/occupations', createOccupationsRouter(occupationTableController));
-router.use('/api/commandes', createCommandesRouter(commandeController));
-router.use('/api/modes-paiement', createModesPaiementRouter(modePaiementController));
+router.use('/api/tables', createTablesRouter(tableBarController, personnel));
+router.use(
+  '/api/occupations',
+  createOccupationsRouter(occupationTableController, personnel),
+);
+router.use('/api/commandes', createCommandesRouter(commandeController, personnel));
+router.use(
+  '/api/modes-paiement',
+  createModesPaiementRouter(modePaiementController, personnel),
+);
+router.use('/api/auth', createAuthRouter(authController, authenticate));
+router.use('/api/utilisateurs', createUtilisateursRouter(utilisateurController, admin));
 
 module.exports = router;

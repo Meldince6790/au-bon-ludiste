@@ -1,9 +1,9 @@
 const express = require('express');
 
-function createFormatsConsommationRouter(consommationController) {
+function createFormatsConsommationRouter(consommationController, personnel = []) {
   const router = express.Router();
 
-  router.patch('/:id', consommationController.updateFormat);
+  router.patch('/:id', ...personnel, consommationController.updateFormat);
 
   return router;
 }

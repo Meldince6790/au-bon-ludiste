@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import PersonnelAdmin from '../components/PersonnelAdmin.jsx'
+import { useAuth } from '../context/AuthContext.jsx'
 import { fetchConsommations } from '../services/carteApi.js'
 import {
   addLigneCommande,
@@ -26,7 +28,12 @@ function formatPrix(value) {
   }).format(Number(value))
 }
 
+function roleLabel(role) {
+  return role === 'ADMINISTRATEUR' ? 'Administrateur' : 'Employé'
+}
+
 function Administration() {
+  const { utilisateur, logout } = useAuth()
   const [tables, setTables] = useState([])
   const [occupations, setOccupations] = useState([])
   const [commandesOuvertes, setCommandesOuvertes] = useState([])
@@ -131,13 +138,24 @@ function Administration() {
   const totalPositif = commande && commande.montant_total !== '0.00'
   const aucunPaiement = commande?.reglements.length === 0
 
+  if (!utilisateur) {
+    return null
+  }
+
   return (
     <section>
       <h1>Administration</h1>
-      <p>
-        Vue opérationnelle de la salle : tables, occupations et commandes. Pas
-        d’authentification ni de statistiques à ce stade.
-      </p>
+      <div className="session-bar">
+        <p>
+          Connecté : {utilisateur.prenom} {utilisateur.nom} ({utilisateur.email})
+          {' · '}
+          {roleLabel(utilisateur.role)}
+        </p>
+        <button type="button" onClick={logout}>
+          Déconnexion
+        </button>
+      </div>
+      <p>Vue opérationnelle de la salle : tables, occupations et commandes.</p>
 
       {loading ? <p>Chargement de la salle…</p> : null}
       {error ? <p className="error-message">{error}</p> : null}
@@ -515,6 +533,8 @@ function Administration() {
           </div>
         </div>
       ) : null}
+
+      {utilisateur.role === 'ADMINISTRATEUR' ? <PersonnelAdmin /> : null}
     </section>
   )
 }

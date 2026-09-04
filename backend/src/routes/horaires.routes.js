@@ -1,10 +1,10 @@
 const express = require('express');
 
-function createHorairesRouter(horaireHebdomadaireController) {
+function createHorairesRouter(horaireHebdomadaireController, personnel = []) {
   const router = express.Router();
 
   router.get('/', horaireHebdomadaireController.list);
-  router.patch('/:id', horaireHebdomadaireController.update);
+  router.patch('/:id', ...personnel, horaireHebdomadaireController.update);
 
   return router;
 }
