@@ -4,6 +4,7 @@ import { AuthProvider } from './context/AuthContext.jsx'
 import MainLayout from './layouts/MainLayout.jsx'
 import Accueil from './pages/Accueil.jsx'
 import Administration from './pages/Administration.jsx'
+import AnnulationReservation from './pages/AnnulationReservation.jsx'
 import Carte from './pages/Carte.jsx'
 import Connexion from './pages/Connexion.jsx'
 import Ludotheque from './pages/Ludotheque.jsx'
@@ -19,6 +20,7 @@ function App() {
             <Route path="/ludotheque" element={<Ludotheque />} />
             <Route path="/carte" element={<Carte />} />
             <Route path="/reservation" element={<Reservation />} />
+            <Route path="/reservation/annulation" element={<AnnulationReservation />} />
             <Route path="/connexion" element={<Connexion />} />
             <Route
               path="/administration"
