@@ -1,6 +1,6 @@
 # Architecture technique
 
-Document de cadrage du socle. Aucune fonctionnalité métier n’est encore implémentée.
+Document de cadrage du socle. La première feature métier exposée est la **ludothèque**.
 
 ## MVC
 
@@ -73,4 +73,6 @@ Requête HTTP
         ← res.status().json(...)
 ```
 
-Les fonctionnalités métier (réservation, commande, statistiques) suivront ce flux lorsqu’elles seront développées. Aujourd’hui, seules des routes techniques existent (`/`, `/health`, `/health/databases`).
+La ludothèque suit déjà ce flux : `jeux.routes` / `typesJeu.routes` → `JeuController` / `TypeJeuController` → `JeuService` / `TypeJeuService` → `JeuRepository` / `TypeJeuRepository` → MariaDB. L’injection est manuelle dans `routes/index.js`.
+
+Les autres domaines (réservation, commande, statistiques) ne sont pas encore implémentés. Routes techniques : `/`, `/health`, `/health/databases`.

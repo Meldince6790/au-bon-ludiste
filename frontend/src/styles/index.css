@@ -60,3 +60,57 @@ body {
 h1 {
   margin-top: 0;
 }
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  margin: 1.25rem 0;
+  align-items: flex-end;
+}
+
+.filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+}
+
+.filters input,
+.filters select {
+  min-width: 7rem;
+  padding: 0.35rem 0.4rem;
+}
+
+.filters-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.error-message {
+  color: #8a1f11;
+}
+
+.game-list {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0 0;
+  display: grid;
+  gap: 1rem;
+}
+
+.game-card {
+  padding: 1rem 1.1rem;
+  background: #fffdf8;
+  border: 1px solid #d9cbb8;
+}
+
+.game-card h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.15rem;
+}
+
+.game-types {
+  margin-bottom: 0;
+  font-size: 0.95rem;
+}
