@@ -53,6 +53,22 @@ class UtilisateurRepository {
     }
   }
 
+  async insertAdministrateur(utilisateur) {
+    try {
+      const [result] = await this.database.query(
+        `INSERT INTO utilisateur (nom, prenom, email, password_hash, role, actif)
+         VALUES (:nom, :prenom, :email, :password_hash, 'ADMINISTRATEUR', 1)`,
+        utilisateur,
+      );
+      return this.findById(result.insertId);
+    } catch (error) {
+      if (error.code === 'ER_DUP_ENTRY') {
+        throw new AppError('Cet email est déjà utilisé', 409);
+      }
+      rethrowMysql(error);
+    }
+  }
+
   async update(utilisateurId, fields) {
     const mapping = {
       nom: 'nom',

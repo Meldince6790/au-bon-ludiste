@@ -51,6 +51,34 @@ class UtilisateurService {
     return new Utilisateur(row).toJson();
   }
 
+  async createAdministrateur(payload) {
+    if (Object.prototype.hasOwnProperty.call(payload, 'role')) {
+      throw new AppError('Le rôle ne peut pas être défini via cette API', 400);
+    }
+    if (Object.prototype.hasOwnProperty.call(payload, 'actif')) {
+      throw new AppError('Le statut actif ne peut pas être défini à la création', 400);
+    }
+
+    const nom = this.#parseNom(payload.nom, 'nom');
+    const prenom = this.#parseNom(payload.prenom, 'prenom');
+    const email = parsePersonnelEmail(payload.email);
+    const password = parsePassword(payload.password);
+
+    const existing = await this.utilisateurRepository.findByEmailForAuth(email);
+    if (existing) {
+      throw new AppError('Cet email est déjà utilisé', 409);
+    }
+
+    const password_hash = await hashPassword(password);
+    const row = await this.utilisateurRepository.insertAdministrateur({
+      nom,
+      prenom,
+      email,
+      password_hash,
+    });
+    return new Utilisateur(row).toJson();
+  }
+
   async update(utilisateurId, payload) {
     await this.getById(utilisateurId);
 
