@@ -10,6 +10,16 @@ const mariadb = require('../config/mariadb');
 const mongodb = require('../config/mongodb');
 const createJeuxRouter = require('./jeux.routes');
 const createTypesJeuRouter = require('./typesJeu.routes');
+const ConsommationController = require('../controllers/ConsommationController');
+const CategorieConsommationController = require('../controllers/CategorieConsommationController');
+const ConsommationService = require('../services/ConsommationService');
+const CategorieConsommationService = require('../services/CategorieConsommationService');
+const ConsommationRepository = require('../repositories/ConsommationRepository');
+const FormatConsommationRepository = require('../repositories/FormatConsommationRepository');
+const CategorieConsommationRepository = require('../repositories/CategorieConsommationRepository');
+const createConsommationsRouter = require('./consommations.routes');
+const createFormatsConsommationRouter = require('./formatsConsommation.routes');
+const createCategoriesConsommationRouter = require('./categoriesConsommation.routes');
 
 const router = express.Router();
 
@@ -25,6 +35,26 @@ const jeuService = new JeuService(jeuRepository, typeJeuRepository);
 const typeJeuController = new TypeJeuController(typeJeuService);
 const jeuController = new JeuController(jeuService);
 
+const categorieConsommationRepository = new CategorieConsommationRepository(
+  mariadb.pool,
+);
+const formatConsommationRepository = new FormatConsommationRepository(
+  mariadb.pool,
+);
+const consommationRepository = new ConsommationRepository(mariadb.pool);
+const categorieConsommationService = new CategorieConsommationService(
+  categorieConsommationRepository,
+);
+const consommationService = new ConsommationService(
+  consommationRepository,
+  formatConsommationRepository,
+  categorieConsommationRepository,
+);
+const categorieConsommationController = new CategorieConsommationController(
+  categorieConsommationService,
+);
+const consommationController = new ConsommationController(consommationService);
+
 router.get('/', (_req, res) => {
   res.json({ message: 'API Au Bon Ludiste opérationnelle' });
 });
@@ -36,5 +66,14 @@ router.get('/health/databases', (req, res, next) =>
 
 router.use('/api/jeux', createJeuxRouter(jeuController));
 router.use('/api/types-jeu', createTypesJeuRouter(typeJeuController));
+router.use('/api/consommations', createConsommationsRouter(consommationController));
+router.use(
+  '/api/formats-consommation',
+  createFormatsConsommationRouter(consommationController),
+);
+router.use(
+  '/api/categories-consommation',
+  createCategoriesConsommationRouter(categorieConsommationController),
+);
 
 module.exports = router;
