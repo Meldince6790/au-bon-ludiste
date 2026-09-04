@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import PersonnelAdmin from '../components/PersonnelAdmin.jsx'
+import StatistiquesAdmin from '../components/StatistiquesAdmin.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { fetchConsommations } from '../services/carteApi.js'
 import {
@@ -534,6 +535,7 @@ function Administration() {
         </div>
       ) : null}
 
+      {utilisateur.role === 'ADMINISTRATEUR' ? <StatistiquesAdmin /> : null}
       {utilisateur.role === 'ADMINISTRATEUR' ? <PersonnelAdmin /> : null}
     </section>
   )

@@ -60,6 +60,12 @@ const UtilisateurController = require('../controllers/UtilisateurController');
 const { createAuthenticate, authorizeRoles } = require('../middleware/auth');
 const createAuthRouter = require('./auth.routes');
 const createUtilisateursRouter = require('./utilisateurs.routes');
+const StatistiqueRepository = require('../repositories/StatistiqueRepository');
+const StatistiqueSnapshotRepository = require('../repositories/StatistiqueSnapshotRepository');
+const StatistiqueService = require('../services/StatistiqueService');
+const StatistiqueController = require('../controllers/StatistiqueController');
+const { Statistique } = require('../models/mongoose/statistique.schema');
+const createStatistiquesRouter = require('./statistiques.routes');
 
 const router = express.Router();
 
@@ -172,6 +178,17 @@ const personnel = [
 ];
 const admin = [authenticate, authorizeRoles('ADMINISTRATEUR')];
 
+const statistiqueRepository = new StatistiqueRepository(mariadb.pool);
+const statistiqueSnapshotRepository = new StatistiqueSnapshotRepository(
+  Statistique,
+);
+const statistiqueService = new StatistiqueService(
+  statistiqueRepository,
+  statistiqueSnapshotRepository,
+  clock,
+);
+const statistiqueController = new StatistiqueController(statistiqueService);
+
 router.get('/', (_req, res) => {
   res.json({ message: 'API Au Bon Ludiste opérationnelle' });
 });
@@ -216,5 +233,9 @@ router.use(
 );
 router.use('/api/auth', createAuthRouter(authController, authenticate));
 router.use('/api/utilisateurs', createUtilisateursRouter(utilisateurController, admin));
+router.use(
+  '/api/statistiques',
+  createStatistiquesRouter(statistiqueController, admin),
+);
 
 module.exports = router;
