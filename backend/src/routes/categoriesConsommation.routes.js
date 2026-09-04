@@ -7,6 +7,7 @@ function createCategoriesConsommationRouter(
   const router = express.Router();
 
   router.get('/', categorieConsommationController.listActives);
+  router.get('/gestion', ...personnel, categorieConsommationController.listAll);
   router.post('/', ...personnel, categorieConsommationController.create);
   router.patch('/:id', ...personnel, categorieConsommationController.update);
 

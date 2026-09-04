@@ -33,6 +33,11 @@ class ConsommationService {
     return rows.map((row) => new Consommation(row, row.formats).toPublicJson());
   }
 
+  async listGestion() {
+    const rows = await this.consommationRepository.findAll();
+    return rows.map((row) => new Consommation(row, row.formats).toJson());
+  }
+
   async getById(consommationId) {
     const row = await this.consommationRepository.findById(consommationId);
     if (!row) {

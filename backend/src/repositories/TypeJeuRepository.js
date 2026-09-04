@@ -15,6 +15,15 @@ class TypeJeuRepository {
     return rows;
   }
 
+  async findAll() {
+    const [rows] = await this.database.query(
+      `SELECT type_jeu_id, libelle, actif
+       FROM type_jeu
+       ORDER BY libelle`,
+    );
+    return rows;
+  }
+
   async findById(typeJeuId, executor = this.database) {
     const [rows] = await executor.query(
       `SELECT type_jeu_id, libelle, actif

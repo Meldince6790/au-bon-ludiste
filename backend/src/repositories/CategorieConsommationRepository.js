@@ -15,6 +15,15 @@ class CategorieConsommationRepository {
     return rows;
   }
 
+  async findAll() {
+    const [rows] = await this.database.query(
+      `SELECT categorie_consommation_id, libelle, actif
+       FROM categorie_consommation
+       ORDER BY libelle`,
+    );
+    return rows;
+  }
+
   async findById(categorieId, executor = this.database) {
     const [rows] = await executor.query(
       `SELECT categorie_consommation_id, libelle, actif

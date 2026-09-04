@@ -18,6 +18,11 @@ class JeuService {
     return rows.map((row) => new Jeu(row, row.types).toPublicJson());
   }
 
+  async listGestion() {
+    const rows = await this.jeuRepository.findAll();
+    return rows.map((row) => new Jeu(row, row.types).toJson());
+  }
+
   async getById(jeuId) {
     const row = await this.jeuRepository.findById(jeuId);
     if (!row) {

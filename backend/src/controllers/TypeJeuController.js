@@ -14,6 +14,15 @@ class TypeJeuController {
     }
   };
 
+  listAll = async (_req, res, next) => {
+    try {
+      const types = await this.typeJeuService.listAll();
+      res.json(types);
+    } catch (error) {
+      next(error);
+    }
+  };
+
   create = async (req, res, next) => {
     try {
       const type = await this.typeJeuService.create(req.body || {});
