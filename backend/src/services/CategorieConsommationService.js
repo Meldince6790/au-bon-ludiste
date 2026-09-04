@@ -15,6 +15,11 @@ class CategorieConsommationService {
     return rows.map((row) => new CategorieConsommation(row).toPublicJson());
   }
 
+  async listAll() {
+    const rows = await this.categorieConsommationRepository.findAll();
+    return rows.map((row) => new CategorieConsommation(row).toJson());
+  }
+
   async getById(categorieId) {
     const row = await this.categorieConsommationRepository.findById(categorieId);
     if (!row) {

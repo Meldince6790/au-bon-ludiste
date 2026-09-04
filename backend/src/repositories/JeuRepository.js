@@ -49,6 +49,16 @@ class JeuRepository {
     return this.#attachTypes(rows);
   }
 
+  async findAll() {
+    const [rows] = await this.database.query(
+      `SELECT j.jeu_id, j.nom, j.description, j.age_minimum, j.joueurs_min,
+              j.joueurs_max, j.duree_moyenne, j.disponible
+       FROM jeu j
+       ORDER BY j.nom`,
+    );
+    return this.#attachTypes(rows);
+  }
+
   async findById(jeuId, executor = this.database) {
     const [rows] = await executor.query(
       `SELECT jeu_id, nom, description, age_minimum, joueurs_min,

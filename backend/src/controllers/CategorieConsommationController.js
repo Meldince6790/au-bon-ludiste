@@ -14,6 +14,15 @@ class CategorieConsommationController {
     }
   };
 
+  listAll = async (_req, res, next) => {
+    try {
+      const categories = await this.categorieConsommationService.listAll();
+      res.json(categories);
+    } catch (error) {
+      next(error);
+    }
+  };
+
   create = async (req, res, next) => {
     try {
       const categorie = await this.categorieConsommationService.create(

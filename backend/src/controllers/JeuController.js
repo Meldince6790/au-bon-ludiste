@@ -14,6 +14,15 @@ class JeuController {
     }
   };
 
+  listGestion = async (_req, res, next) => {
+    try {
+      const jeux = await this.jeuService.listGestion();
+      res.json(jeux);
+    } catch (error) {
+      next(error);
+    }
+  };
+
   getById = async (req, res, next) => {
     try {
       const jeuId = parseRequiredId(req.params.id, 'Identifiant du jeu');

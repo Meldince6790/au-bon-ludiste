@@ -39,6 +39,20 @@ class ConsommationRepository {
     return this.#attachFormats(rows, { actifsOnly: true });
   }
 
+  async findAll() {
+    const [rows] = await this.database.query(
+      `SELECT c.consommation_id, c.nom, c.description, c.disponible,
+              c.categorie_consommation_id,
+              cat.libelle AS categorie_libelle,
+              cat.actif AS categorie_actif
+       FROM consommation c
+       INNER JOIN categorie_consommation cat
+         ON cat.categorie_consommation_id = c.categorie_consommation_id
+       ORDER BY c.nom`,
+    );
+    return this.#attachFormats(rows, { actifsOnly: false });
+  }
+
   async findById(consommationId, executor = this.database) {
     const [rows] = await executor.query(
       `SELECT c.consommation_id, c.nom, c.description, c.disponible,

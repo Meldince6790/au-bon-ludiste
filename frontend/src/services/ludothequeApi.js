@@ -26,3 +26,39 @@ export function fetchJeux(filters = {}) {
 export function fetchTypesJeu() {
   return request('/api/types-jeu')
 }
+
+export function fetchJeuxGestion() {
+  return request('/api/jeux/gestion')
+}
+
+export function fetchTypesJeuGestion() {
+  return request('/api/types-jeu/gestion')
+}
+
+export function createJeu(payload) {
+  return request('/api/jeux', {
+    method: 'POST',
+    body: payload,
+  })
+}
+
+export function updateJeu(jeuId, payload) {
+  return request(`/api/jeux/${jeuId}`, {
+    method: 'PATCH',
+    body: payload,
+  })
+}
+
+export function createTypeJeu(payload) {
+  return request('/api/types-jeu', {
+    method: 'POST',
+    body: payload,
+  })
+}
+
+export function updateTypeJeu(typeId, payload) {
+  return request(`/api/types-jeu/${typeId}`, {
+    method: 'PATCH',
+    body: payload,
+  })
+}

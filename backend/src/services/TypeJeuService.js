@@ -12,6 +12,11 @@ class TypeJeuService {
     return rows.map((row) => new TypeJeu(row).toPublicJson());
   }
 
+  async listAll() {
+    const rows = await this.typeJeuRepository.findAll();
+    return rows.map((row) => new TypeJeu(row).toJson());
+  }
+
   async getById(typeJeuId) {
     const row = await this.typeJeuRepository.findById(typeJeuId);
     if (!row) {

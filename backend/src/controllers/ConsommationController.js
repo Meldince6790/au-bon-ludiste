@@ -14,6 +14,15 @@ class ConsommationController {
     }
   };
 
+  listGestion = async (_req, res, next) => {
+    try {
+      const consommations = await this.consommationService.listGestion();
+      res.json(consommations);
+    } catch (error) {
+      next(error);
+    }
+  };
+
   getById = async (req, res, next) => {
     try {
       const consommationId = parseRequiredId(

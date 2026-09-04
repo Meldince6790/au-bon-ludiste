@@ -4,6 +4,7 @@ function createJeuxRouter(jeuController, personnel = []) {
   const router = express.Router();
 
   router.get('/', jeuController.listPublic);
+  router.get('/gestion', ...personnel, jeuController.listGestion);
   router.post('/', ...personnel, jeuController.create);
   router.get('/:id', ...personnel, jeuController.getById);
   router.patch('/:id', ...personnel, jeuController.update);
