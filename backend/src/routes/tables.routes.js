@@ -1,12 +1,12 @@
 const express = require('express');
 
-function createTablesRouter(tableBarController) {
+function createTablesRouter(tableBarController, personnel = []) {
   const router = express.Router();
 
-  router.get('/', tableBarController.list);
-  router.post('/', tableBarController.create);
-  router.get('/:id', tableBarController.getById);
-  router.patch('/:id', tableBarController.update);
+  router.get('/', ...personnel, tableBarController.list);
+  router.post('/', ...personnel, tableBarController.create);
+  router.get('/:id', ...personnel, tableBarController.getById);
+  router.patch('/:id', ...personnel, tableBarController.update);
 
   return router;
 }
