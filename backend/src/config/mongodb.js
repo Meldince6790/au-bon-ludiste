@@ -20,8 +20,16 @@ async function checkConnection() {
   await mongoose.connection.db.admin().command({ ping: 1 });
 }
 
+async function disconnectMongo() {
+  if (mongoose.connection.readyState === 0) {
+    return;
+  }
+  await mongoose.disconnect();
+}
+
 module.exports = {
   mongoose,
   connectMongo,
   checkConnection,
+  disconnectMongo,
 };
