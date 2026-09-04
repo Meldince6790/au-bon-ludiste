@@ -2,8 +2,10 @@ const path = require('path');
 
 require('dotenv').config({ path: path.join(__dirname, '../../.env') });
 
-const app = require('./app');
+const createApp = require('./app');
 const { connectMongo } = require('./config/mongodb');
+
+const app = createApp();
 
 const PORT = Number(process.env.PORT) || 3000;
 

@@ -6,7 +6,6 @@ const JeuService = require('../services/JeuService');
 const TypeJeuService = require('../services/TypeJeuService');
 const JeuRepository = require('../repositories/JeuRepository');
 const TypeJeuRepository = require('../repositories/TypeJeuRepository');
-const mariadb = require('../config/mariadb');
 const mongodb = require('../config/mongodb');
 const createJeuxRouter = require('./jeux.routes');
 const createTypesJeuRouter = require('./typesJeu.routes');
@@ -67,27 +66,57 @@ const StatistiqueController = require('../controllers/StatistiqueController');
 const { Statistique } = require('../models/mongoose/statistique.schema');
 const createStatistiquesRouter = require('./statistiques.routes');
 
-const router = express.Router();
+function resolveMariaDb(options) {
+  if (options.pool) {
+    return {
+      pool: options.pool,
+      checkMariaDb:
+        options.checkMariaDb ||
+        (async () => {
+          await options.pool.query('SELECT 1 AS ok');
+        }),
+    };
+  }
 
-const healthController = new HealthController({
-  checkMariaDb: mariadb.checkConnection,
-  checkMongoDb: mongodb.checkConnection,
-});
+  const mariadb = require('../config/mariadb');
+  return {
+    pool: mariadb.pool,
+    checkMariaDb: options.checkMariaDb || mariadb.checkConnection,
+  };
+}
 
-const typeJeuRepository = new TypeJeuRepository(mariadb.pool);
-const jeuRepository = new JeuRepository(mariadb.pool);
+function createRouter(options = {}) {
+  const { pool, checkMariaDb } = resolveMariaDb(options);
+  const clock = options.clock || new Clock();
+  const jwtSecret =
+    options.jwtSecret !== undefined ? options.jwtSecret : process.env.JWT_SECRET;
+  const jwtExpiresIn =
+    options.jwtExpiresIn !== undefined
+      ? options.jwtExpiresIn
+      : process.env.JWT_EXPIRES_IN;
+  const checkMongoDb = options.checkMongoDb || mongodb.checkConnection;
+
+  const router = express.Router();
+
+  const healthController = new HealthController({
+    checkMariaDb,
+    checkMongoDb,
+  });
+
+  const typeJeuRepository = new TypeJeuRepository(pool);
+  const jeuRepository = new JeuRepository(pool);
 const typeJeuService = new TypeJeuService(typeJeuRepository);
 const jeuService = new JeuService(jeuRepository, typeJeuRepository);
 const typeJeuController = new TypeJeuController(typeJeuService);
 const jeuController = new JeuController(jeuService);
 
 const categorieConsommationRepository = new CategorieConsommationRepository(
-  mariadb.pool,
+  pool,
 );
 const formatConsommationRepository = new FormatConsommationRepository(
-  mariadb.pool,
+  pool,
 );
-const consommationRepository = new ConsommationRepository(mariadb.pool);
+const consommationRepository = new ConsommationRepository(pool);
 const categorieConsommationService = new CategorieConsommationService(
   categorieConsommationRepository,
 );
@@ -102,15 +131,14 @@ const categorieConsommationController = new CategorieConsommationController(
 const consommationController = new ConsommationController(consommationService);
 
 const horaireHebdomadaireRepository = new HoraireHebdomadaireRepository(
-  mariadb.pool,
+  pool,
 );
 const fermetureExceptionnelleRepository = new FermetureExceptionnelleRepository(
-  mariadb.pool,
+  pool,
 );
-const tableBarRepository = new TableBarRepository(mariadb.pool);
-const occupationTableRepository = new OccupationTableRepository(mariadb.pool);
-const reservationRepository = new ReservationRepository(mariadb.pool);
-const clock = new Clock();
+const tableBarRepository = new TableBarRepository(pool);
+const occupationTableRepository = new OccupationTableRepository(pool);
+const reservationRepository = new ReservationRepository(pool);
 const horaireHebdomadaireService = new HoraireHebdomadaireService(
   horaireHebdomadaireRepository,
 );
@@ -148,10 +176,10 @@ const occupationTableController = new OccupationTableController(
   occupationTableService,
 );
 
-const commandeRepository = new CommandeRepository(mariadb.pool);
-const ligneCommandeRepository = new LigneCommandeRepository(mariadb.pool);
-const reglementRepository = new ReglementRepository(mariadb.pool);
-const modePaiementRepository = new ModePaiementRepository(mariadb.pool);
+const commandeRepository = new CommandeRepository(pool);
+const ligneCommandeRepository = new LigneCommandeRepository(pool);
+const reglementRepository = new ReglementRepository(pool);
+const modePaiementRepository = new ModePaiementRepository(pool);
 const modePaiementService = new ModePaiementService(modePaiementRepository);
 const commandeService = new CommandeService(
   commandeRepository,
@@ -165,8 +193,8 @@ const commandeService = new CommandeService(
 const commandeController = new CommandeController(commandeService);
 const modePaiementController = new ModePaiementController(modePaiementService);
 
-const utilisateurRepository = new UtilisateurRepository(mariadb.pool);
-const jwtService = new JwtService(process.env.JWT_SECRET, process.env.JWT_EXPIRES_IN);
+const utilisateurRepository = new UtilisateurRepository(pool);
+const jwtService = new JwtService(jwtSecret, jwtExpiresIn);
 const authService = new AuthService(utilisateurRepository, jwtService);
 const utilisateurService = new UtilisateurService(utilisateurRepository);
 const authController = new AuthController(authService);
@@ -178,7 +206,7 @@ const personnel = [
 ];
 const admin = [authenticate, authorizeRoles('ADMINISTRATEUR')];
 
-const statistiqueRepository = new StatistiqueRepository(mariadb.pool);
+const statistiqueRepository = new StatistiqueRepository(pool);
 const statistiqueSnapshotRepository = new StatistiqueSnapshotRepository(
   Statistique,
 );
@@ -238,4 +266,7 @@ router.use(
   createStatistiquesRouter(statistiqueController, admin),
 );
 
-module.exports = router;
+  return router;
+}
+
+module.exports = createRouter;
