@@ -41,6 +41,16 @@ const createHorairesRouter = require('./horaires.routes');
 const createFermeturesExceptionnellesRouter = require('./fermeturesExceptionnelles.routes');
 const createTablesRouter = require('./tables.routes');
 const createOccupationsRouter = require('./occupations.routes');
+const CommandeRepository = require('../repositories/CommandeRepository');
+const LigneCommandeRepository = require('../repositories/LigneCommandeRepository');
+const ReglementRepository = require('../repositories/ReglementRepository');
+const ModePaiementRepository = require('../repositories/ModePaiementRepository');
+const CommandeService = require('../services/CommandeService');
+const ModePaiementService = require('../services/ModePaiementService');
+const CommandeController = require('../controllers/CommandeController');
+const ModePaiementController = require('../controllers/ModePaiementController');
+const createCommandesRouter = require('./commandes.routes');
+const createModesPaiementRouter = require('./modesPaiement.routes');
 
 const router = express.Router();
 
@@ -123,6 +133,23 @@ const occupationTableController = new OccupationTableController(
   occupationTableService,
 );
 
+const commandeRepository = new CommandeRepository(mariadb.pool);
+const ligneCommandeRepository = new LigneCommandeRepository(mariadb.pool);
+const reglementRepository = new ReglementRepository(mariadb.pool);
+const modePaiementRepository = new ModePaiementRepository(mariadb.pool);
+const modePaiementService = new ModePaiementService(modePaiementRepository);
+const commandeService = new CommandeService(
+  commandeRepository,
+  ligneCommandeRepository,
+  reglementRepository,
+  occupationTableRepository,
+  formatConsommationRepository,
+  modePaiementRepository,
+  clock,
+);
+const commandeController = new CommandeController(commandeService);
+const modePaiementController = new ModePaiementController(modePaiementService);
+
 router.get('/', (_req, res) => {
   res.json({ message: 'API Au Bon Ludiste opérationnelle' });
 });
@@ -151,5 +178,7 @@ router.use(
 );
 router.use('/api/tables', createTablesRouter(tableBarController));
 router.use('/api/occupations', createOccupationsRouter(occupationTableController));
+router.use('/api/commandes', createCommandesRouter(commandeController));
+router.use('/api/modes-paiement', createModesPaiementRouter(modePaiementController));
 
 module.exports = router;

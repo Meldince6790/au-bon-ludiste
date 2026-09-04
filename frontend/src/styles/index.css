@@ -187,3 +187,7 @@ h1 {
   margin: 0 0 0.35rem;
   font-size: 1.05rem;
 }
+
+.format-list input[type='number'] {
+  width: 4rem;
+}
