@@ -1,6 +1,6 @@
 # Architecture technique
 
-Document de cadrage du socle. Les features métier exposées sont la **ludothèque**, la **carte des consommations** et les **réservations / horaires / fermetures exceptionnelles**.
+Document de cadrage du socle. Les features métier exposées sont la **ludothèque**, la **carte des consommations**, les **réservations / horaires / fermetures exceptionnelles** et les **tables / occupations**.
 
 ## MVC
 
@@ -73,9 +73,9 @@ Requête HTTP
         ← res.status().json(...)
 ```
 
-La ludothèque, la carte et les réservations suivent déjà ce flux :
-`jeux.routes` / `typesJeu.routes` / `consommations.routes` / `categoriesConsommation.routes` / `formatsConsommation.routes` / `reservations.routes` / `horaires.routes` / `fermeturesExceptionnelles.routes`
+La ludothèque, la carte, les réservations et les tables / occupations suivent déjà ce flux :
+`jeux.routes` / `typesJeu.routes` / `consommations.routes` / `categoriesConsommation.routes` / `formatsConsommation.routes` / `reservations.routes` / `horaires.routes` / `fermeturesExceptionnelles.routes` / `tables.routes` / `occupations.routes`
 → contrôleurs correspondants → services → repositories → MariaDB.
 L’injection est manuelle dans `routes/index.js`.
 
-Les autres domaines (occupations, commandes, paiements, statistiques) ne sont pas encore implémentés. Routes techniques : `/`, `/health`, `/health/databases`.
+Les autres domaines (commandes, paiements, statistiques) ne sont pas encore implémentés. Routes techniques : `/`, `/health`, `/health/databases`.

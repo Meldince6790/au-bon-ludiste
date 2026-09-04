@@ -140,6 +140,29 @@ function parseEmail(value) {
   return email;
 }
 
+function parseOptionalDateTime(value, label = 'date_heure') {
+  if (value === undefined || value === null || value === '') {
+    return null;
+  }
+
+  const raw = String(value).trim().replace('T', ' ');
+  const match = raw.match(
+    /^(\d{4}-\d{2}-\d{2})[ ]([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/,
+  );
+  if (!match) {
+    throw new AppError(`${label} invalide`, 400);
+  }
+
+  parseDate(match[1], label);
+  const seconds = match[4] || '00';
+  return `${match[1]} ${match[2]}:${match[3]}:${seconds}`;
+}
+
+function formatDateTime(date) {
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
 function parseTelephone(value) {
   const telephone = parseOptionalString(value);
   if (!telephone) {
@@ -167,4 +190,6 @@ module.exports = {
   parseOptionalTime,
   parseEmail,
   parseTelephone,
+  parseOptionalDateTime,
+  formatDateTime,
 };
