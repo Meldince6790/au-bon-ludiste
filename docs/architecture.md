@@ -1,6 +1,6 @@
 # Architecture technique
 
-Document de cadrage du socle. Les features métier exposées sont la **ludothèque**, la **carte des consommations**, les **réservations / horaires / fermetures exceptionnelles**, les **tables / occupations**, les **commandes / règlements** et l’**authentification / personnel**.
+Document de cadrage du socle. Les features métier exposées sont la **ludothèque**, la **carte des consommations**, les **réservations / horaires / fermetures exceptionnelles**, les **tables / occupations**, les **commandes / règlements**, l’**authentification / personnel** et les **statistiques**.
 
 ## MVC
 
@@ -57,7 +57,7 @@ Exemple déjà en place sur le contrôleur technique de santé : `HealthControll
 Les clients n’ont pas de compte. Seul le personnel s’authentifie (JWT + bcrypt).
 
 - **EMPLOYE** : exploitation courante (ludothèque, carte, réservations, salle, commandes, horaires).
-- **ADMINISTRATEUR** : droits EMPLOYE, gestion des comptes EMPLOYE uniquement, consultation des statistiques (non implémentée). Un administrateur ne crée pas d’autre administrateur depuis l’application.
+- **ADMINISTRATEUR** : droits EMPLOYE, gestion des comptes EMPLOYE uniquement, consultation des statistiques. Un administrateur ne crée pas d’autre administrateur depuis l’application.
 
 ## Flux de traitement
 
@@ -73,12 +73,12 @@ Requête HTTP
         ← res.status().json(...)
 ```
 
-La ludothèque, la carte, les réservations, les tables / occupations, les commandes / règlements et l’authentification / personnel suivent déjà ce flux :
-`jeux.routes` / `typesJeu.routes` / `consommations.routes` / `categoriesConsommation.routes` / `formatsConsommation.routes` / `reservations.routes` / `horaires.routes` / `fermeturesExceptionnelles.routes` / `tables.routes` / `occupations.routes` / `commandes.routes` / `modesPaiement.routes` / `auth.routes` / `utilisateurs.routes`
-→ contrôleurs correspondants → services → repositories → MariaDB.
+La ludothèque, la carte, les réservations, les tables / occupations, les commandes / règlements, l’authentification / personnel et les **statistiques** suivent déjà ce flux :
+`jeux.routes` / `typesJeu.routes` / `consommations.routes` / `categoriesConsommation.routes` / `formatsConsommation.routes` / `reservations.routes` / `horaires.routes` / `fermeturesExceptionnelles.routes` / `tables.routes` / `occupations.routes` / `commandes.routes` / `modesPaiement.routes` / `auth.routes` / `utilisateurs.routes` / `statistiques.routes`
+→ contrôleurs correspondants → services → repositories → MariaDB (et MongoDB uniquement pour les snapshots).
 L’injection est manuelle dans `routes/index.js`.
 
-Les statistiques ne sont pas encore implémentées. Routes techniques : `/`, `/health`, `/health/databases`.
+Routes techniques : `/`, `/health`, `/health/databases`.
 
 ## Commandes et règlements
 
@@ -125,6 +125,7 @@ Les statistiques ne sont pas encore implémentées. Routes techniques : `/`, `/h
 | Tables / occupations | — | CRUD gestion | — |
 | Commandes / règlements / modes | — | CRUD gestion | — |
 | Utilisateurs | — | — | `GET/POST/PATCH /api/utilisateurs` |
+| Statistiques | — | — | `GET /api/statistiques`, `POST/GET /api/statistiques/snapshots` |
 
 Décisions public / gestion sur des GET partagés :
 
@@ -138,3 +139,44 @@ Décisions public / gestion sur des GET partagés :
 - Jeton dans `localStorage` (`abl_auth_token`), via `getToken` / `setToken` / `clearToken`. Choix **pédagogique** pour une SPA sans cookies httpOnly : un XSS pourrait lire le jeton. Acceptable ici, pas un modèle de production.
 - `apiClient` ajoute `Authorization: Bearer` dès qu’un jeton est présent. Un **401** sur une requête authentifiée (hors login) supprime le jeton et ramène l’état à non connecté. Un **403** ne déconnecte pas.
 - `AuthProvider` restaure la session au chargement via `GET /api/auth/me`. `/administration` est protégé côté React ; la sécurité réelle reste le backend.
+
+## Statistiques
+
+Accessibles aux **ADMINISTRATEUR** uniquement (EMPLOYE → 403, sans JWT → 401).
+
+### Période
+
+Intervalle civil inclusif `[dateDebut 00:00:00 ; lendemain(dateFin) 00:00:00[`, en heure locale du serveur (même convention que MariaDB `dateStrings: true`). Pas de conversion UTC.
+
+### Les 7 KPI
+
+1. **Chiffre d’affaires** — commandes `CLOTUREE` dont la somme des règlements est **exactement** égale à `montant_total`. `OUVERTE`, `ANNULEE` et clôtures incohérentes (non intégralement payées) sont exclues. Pas de pourboires dans le modèle.
+2. **CA par catégorie** — `SUM(quantite * prix_unitaire)` des lignes des commandes éligibles, via format → consommation → catégorie. Le **prix historique** de la ligne est utilisé, pas le tarif actuel. Catégorie/consommation/format inactifs restent comptés. Ordre : CA décroissant, puis libellé.
+3. **Nombre de réservations** — toutes les demandes dont `date_reservation` est dans la période, **tous statuts**.
+4. **Taux d’occupation** — personne-minutes réellement occupées / place-minutes théoriques pendant les plages d’ouverture de la période, × 100.
+5. **Taux d’annulation** — `ANNULEE / total * 100`. `REFUSEE` n’est pas une annulation. Sans réservation : `"0.00"`.
+6. **Taux de no-show** — `NON_HONOREE / total * 100`. Sans réservation : `"0.00"`.
+7. **Panier moyen** — CA / nombre de commandes éligibles. Sans commande : `"0.00"`.
+
+Montants et pourcentages : **chaînes à 2 décimales**. Agrégats financiers en `DECIMAL` SQL ; comparaisons JS via cents entiers (`money.js`). Un taux d’occupation **> 100 % n’est pas plafonné** : il signalerait une incohérence (occupation vs capacité actuelle).
+
+### Datation du CA
+
+`commande` n’a **pas** de date de clôture, seulement `date_heure_creation`. Le CA d’une période filtre donc sur **`date_heure_creation`** (dans l’intervalle ci-dessus). Une commande clôturée plus tard que sa création reste rattachée au jour de création.
+
+### Occupation
+
+- **Numérateur** : pour chaque occupation, `nombre_personnes × durée` de l’intersection entre `[arrivée, départ)` (ou borne d’occupation ouverte), la période demandée, et les plages d’ouverture réellement disponibles.
+- **Dénominateur** : somme des capacités des tables **actuellement** `actif = 1` × durée de chaque plage d’ouverture disponible. **Pas d’historique** de capacité ni d’activation : c’est une approximation documentée, pas une reconstruction parfaite.
+- **Overnight** : `heure_fermeture < heure_ouverture` (ex. samedi 18:00 → dimanche 02:00) produit une plage qui traverse minuit, comme pour les réservations. La période reste civile : le dimanche 00:00–02:00 compte dans une période qui **inclut le dimanche**, pas dans un samedi seul.
+- **Fermeture exceptionnelle** : date **civile** entière retirée. Si le dimanche est fermé, la portion 00:00–02:00 du service samedi n’est pas disponible. Si le samedi est fermé, 18:00–24:00 est retiré ; 00:00–02:00 dimanche reste disponible si le dimanche n’est pas fermé.
+- **Occupation ouverte** (`depart` NULL) : borne supérieure = `min(Clock.now(), fin de période)`. Jamais d’infini vers le futur.
+- Sans plage d’ouverture (donc capacité théorique nulle) : taux `"0.00"`.
+
+### MongoDB
+
+- `GET /api/statistiques` calcule uniquement depuis MariaDB. **Indépendant de Mongo.**
+- `POST /api/statistiques/snapshots` recalcule côté serveur (le client n’envoie que les dates) et enregistre un document immuable. Même période, plusieurs snapshots autorisés.
+- `GET /api/statistiques/snapshots` : plus récent d’abord. `GET /:id` optionnel.
+- Mongo HS : live OK ; snapshots → 503.
+- Stockage : chaînes à 2 décimales pour montants et taux ; `generatedAt` Date Mongo.
