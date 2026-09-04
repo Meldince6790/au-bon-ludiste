@@ -1,6 +1,6 @@
 # Architecture technique
 
-Document de cadrage du socle. Les features métier exposées sont la **ludothèque**, la **carte des consommations**, les **réservations / horaires / fermetures exceptionnelles**, les **tables / occupations**, les **commandes / règlements**, l’**authentification / personnel** et les **statistiques**.
+Document de cadrage technique. Les features métier exposées sont la **ludothèque**, la **carte des consommations**, les **réservations / horaires / fermetures exceptionnelles**, les **tables / occupations**, les **commandes / règlements**, l’**authentification / personnel** et les **statistiques**.
 
 ## MVC
 
@@ -12,7 +12,7 @@ Le backend est organisé selon une architecture **MVC** adaptée à une API REST
 - **Repositories** : accès aux données uniquement. Ce sont des classes, une par source si besoin (MariaDB ou MongoDB).
 - **Models** : objets métier JavaScript et, séparément, schémas Mongoose.
 
-Le frontend n’implémente pas MVC côté React : il s’agit d’une SPA avec pages, layout et futurs services d’appel API.
+Le frontend n’implémente pas MVC côté React : SPA Vite avec pages, layout et services d’appel API sous `frontend/src/services`.
 
 ## Programmation orientée objet
 
@@ -135,8 +135,8 @@ Routes techniques : `/`, `/health`, `/health/databases`.
 | Groupe | PUBLIC | EMPLOYE + ADMINISTRATEUR | ADMINISTRATEUR uniquement |
 | --- | --- | --- | --- |
 | Auth | `POST /api/auth/login` | `GET /api/auth/me` | — |
-| Jeux | `GET /api/jeux` (disponibles seulement), `GET /api/types-jeu` (actifs) | `GET /api/jeux/:id`, mutations jeux/types | — |
-| Carte | `GET /api/consommations`, `GET /api/categories-consommation` (actives) | `GET /api/consommations/:id`, mutations consommations / formats / catégories | — |
+| Jeux | `GET /api/jeux` (disponibles seulement), `GET /api/types-jeu` (actifs) | `GET …/gestion`, `GET /api/jeux/:id`, mutations jeux/types | — |
+| Carte | `GET /api/consommations`, `GET /api/categories-consommation` (actives) | `GET …/gestion`, `GET /api/consommations/:id`, mutations consommations / formats / catégories | — |
 | Réservations | `POST /api/reservations`, `POST /api/reservations/annulation` | `GET` liste/détail, `PATCH` gestion | — |
 | Horaires | `GET /api/horaires` | `PATCH /api/horaires/:id` | — |
 | Fermetures | — | CRUD `/api/fermetures-exceptionnelles` | — |
@@ -147,7 +147,8 @@ Routes techniques : `/`, `/health`, `/health/databases`.
 
 Décisions public / gestion sur des GET partagés :
 
-- `GET /api/jeux` et `GET /api/consommations` restent **publics** : le site public et l’administration s’en servent ; le contrat actuel ne liste que les éléments vendables / disponibles.
+- `GET /api/jeux` et `GET /api/consommations` restent **publics** : le site public s’en sert ; le contrat liste les éléments vendables / disponibles.
+- Le back-office personnel charge les listes complètes via `GET /api/jeux/gestion`, `GET /api/types-jeu/gestion`, `GET /api/consommations/gestion` et `GET /api/categories-consommation/gestion`.
 - `GET /api/jeux/:id` et `GET /api/consommations/:id` exposent aussi les fiches non publiées → **personnel**.
 - `GET /api/fermetures-exceptionnelles` n’est pas utilisé par le frontend public (la règle d’ouverture est appliquée côté serveur à la création de réservation) → **personnel**.
 - `GET /api/tables`, `/occupations`, `/commandes`, `/modes-paiement` et `GET /api/reservations` → **personnel**.
@@ -157,6 +158,7 @@ Décisions public / gestion sur des GET partagés :
 - Jeton dans `localStorage` (`abl_auth_token`), via `getToken` / `setToken` / `clearToken`. Choix **pédagogique** pour une SPA sans cookies httpOnly : un XSS pourrait lire le jeton. Acceptable ici, pas un modèle de production.
 - `apiClient` ajoute `Authorization: Bearer` dès qu’un jeton est présent. Un **401** sur une requête authentifiée (hors login) supprime le jeton et ramène l’état à non connecté. Un **403** ne déconnecte pas.
 - `AuthProvider` restaure la session au chargement via `GET /api/auth/me`. `/administration` est protégé côté React ; la sécurité réelle reste le backend.
+- Le jeton d’annulation de réservation est renvoyé **une fois** dans la réponse de `POST /api/reservations` et affiché sur la page de confirmation. Il n’y a pas d’envoi d’e-mail. Seul le hash est stocké en MariaDB.
 
 ## Statistiques
 
@@ -201,4 +203,16 @@ Montants et pourcentages : **chaînes à 2 décimales**. Agrégats financiers en
 
 ## Tests backend
 
-Suite persistante sous `backend/test/`, lancée depuis `backend/` par `npm test` (`node:test`, un fichier à la fois). HTTP réel via `fetch` et `createApp` sur un port éphémère ; MariaDB réelle exclusivement sur `au_bon_ludiste_test` (schema + seed, jamais la base de développement). Les helpers destructifs refusent de s’exécuter si `SELECT DATABASE()` n’est pas exactement `au_bon_ludiste_test`. Pas de Mongo, pas de Vitest/Jest/Supertest. Les scénarios temporels utilisent une `FakeClock` injectée, pas l’horloge système.
+Suite persistante sous `backend/test/`, lancée depuis `backend/` par `npm test` :
+
+```bash
+node --test --test-concurrency=1 --test-timeout=120000 test/*.test.js
+```
+
+- Runner natif `node:test` (un fichier à la fois), HTTP réel via `fetch` et `createApp` sur un port éphémère.
+- MariaDB réelle exclusivement sur `au_bon_ludiste_test` (application de `schema.sql` / `seed.sql`, fixtures, nettoyage). Jamais la base de développement.
+- Garde : les helpers destructifs refusent de s’exécuter si `SELECT DATABASE()` n’est pas exactement `au_bon_ludiste_test`.
+- Pas de Mongo (KPI live MariaDB-only), pas de Vitest/Jest/Supertest, pas de mocks massifs des repositories.
+- Horloge : `FakeClock` injectée (`now()`, `set()`, `advanceMs`), pas l’horloge système pour les scénarios temporels.
+- Secret JWT de test imposé en mémoire par les helpers, distinct de `JWT_SECRET` de production.
+- Domaines couverts : authentification / autorisation, réservations (créneau ouvert, jour fermé, overnight, annulation, expiration du jeton), commandes / règlements, un scénario de statistiques live.

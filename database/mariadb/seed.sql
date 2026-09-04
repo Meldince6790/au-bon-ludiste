@@ -1,6 +1,6 @@
 -- Au Bon Ludiste — jeu de données de développement
 -- Aucun mot de passe réel, aucun secret, aucun compte utilisateur.
--- Les comptes personnel seront insérés lorsque le hash (bcrypt) sera en place.
+-- Le premier administrateur se crée via la CLI backend (`npm run create-admin`), pas par ce seed.
 
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;

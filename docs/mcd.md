@@ -111,7 +111,7 @@ Convention des horaires :
 - `heure_fermeture > heure_ouverture` : fermeture le **même jour** (ex. 17:00 → 23:00) ;
 - `heure_fermeture < heure_ouverture` : fermeture **après minuit, le lendemain** (ex. 18:00 → 02:00).
 
-Le schéma n’impose pas `heure_fermeture > heure_ouverture`. La logique de validation des réservations (jour fermé, hors horaires, fermeture exceptionnelle) n’est pas encore implémentée.
+Le schéma n’impose pas `heure_fermeture > heure_ouverture`. La validation des réservations (jour fermé, hors horaires, fermeture exceptionnelle, overnight) est appliquée dans `ReservationService`.
 
 ### FERMETURE_EXCEPTIONNELLE
 
@@ -133,7 +133,7 @@ Compte du **personnel** uniquement. Deux rôles : `EMPLOYE`, `ADMINISTRATEUR`.
 | `nom` | Nom |
 | `prenom` | Prénom |
 | `email` | Unique, identifiant de connexion |
-| `password_hash` | Empreinte du mot de passe (mécanisme à implémenter plus tard) |
+| `password_hash` | Empreinte bcrypt du mot de passe (coût 12) |
 | `role` | `EMPLOYE` ou `ADMINISTRATEUR` |
 | `actif` | Un compte inactif ne pourra pas se connecter |
 
@@ -154,7 +154,7 @@ Demande sans compte. Pas d’heure de fin : la durée de présence n’est pas p
 | `motif_refus` | Obligatoire si `REFUSEE` |
 | `motif_annulation` | Obligatoire si `ANNULEE` par le personnel |
 | `annulee_par` | `CLIENT` ou `PERSONNEL` si `ANNULEE`, sinon NULL |
-| `token_annulation_hash` | Empreinte du jeton d’annulation (lien email) |
+| `token_annulation_hash` | Empreinte du jeton d’annulation (affiché une fois au client, pas d’e-mail) |
 | `token_annulation_expire_le` | Expiration du jeton |
 | `table_bar_id` | Table pré-affectée, optionnelle |
 | `date_creation` | Horodatage de la demande |
@@ -237,9 +237,11 @@ Un règlement partiel. Plusieurs règlements par commande sont possibles.
 | COMMANDE — REGLEMENT | 0,n — 1,1 | Paiements multiples |
 | MODE_PAIEMENT — REGLEMENT | 0,n — 1,1 | |
 
-HORAIRE_HEBDOMADAIRE, FERMETURE_EXCEPTIONNELLE et UTILISATEUR n’ont pas de relation obligatoire vers les autres entités à ce stade.
+HORAIRE_HEBDOMADAIRE, FERMETURE_EXCEPTIONNELLE et UTILISATEUR n’ont pas de clé étrangère vers les autres entités : les horaires et fermetures contraignent les réservations et le taux d’occupation **dans les services**, pas par FK.
 
 ## Diagramme
+
+Vue simplifiée des relations principales (attributs non exhaustifs). Référence : `database/mariadb/schema.sql`. Le fichier [diagrammes/mcd.svg](diagrammes/mcd.svg) reprend cette vue.
 
 ```mermaid
 erDiagram
@@ -294,15 +296,15 @@ erDiagram
     }
 ```
 
-## Contraintes métier importantes (à implémenter dans les services)
+## Contraintes métier importantes (services)
 
-Ces règles ne sont **pas** encore codées. Elles sont portées par le modèle autant que possible (NULL, UNIQUE, CHECK) et le reste relève des services futurs.
+Ces règles sont portées par le modèle autant que possible (NULL, UNIQUE, CHECK) et, pour le reste, par les **services** actuels. Détail d’implémentation : [architecture.md](architecture.md).
 
 ### Ludothèque et carte
 
 - La ludothèque publique n’affiche que les jeux `disponible = true`.
 - Un jeu ne peut être rendu `disponible = true` que s’il possède au moins un `TYPE_JEU` associé (règle Service, pas de trigger SQL).
-- Filtres publics prévus : type, âge minimum, joueurs min, joueurs max, durée moyenne.
+- Filtres publics : type, âge minimum, joueurs min, joueurs max, durée moyenne.
 - La carte publique n’affiche que les consommations `disponible = true` (et, côté service, les formats `actif`).
 - Une consommation ne peut être rendue `disponible = true` que si elle possède au moins un `FORMAT_CONSOMMATION` actif (règle Service, pas de trigger SQL).
 - Le client ne commande pas depuis le site.
@@ -312,13 +314,13 @@ Ces règles ne sont **pas** encore codées. Elles sont portées par le modèle a
 - Création toujours en `EN_ATTENTE`.
 - `REFUSEE` : `motif_refus` obligatoire.
 - `ANNULEE` par le personnel : `annulee_par = PERSONNEL` et `motif_annulation` obligatoire.
-- `ANNULEE` par le client (lien jeton) : `annulee_par = CLIENT`, pas de motif.
-- Jeton d’annulation : stocker uniquement une empreinte et une date d’expiration. L’envoi d’email et la logique du jeton ne sont pas implémentés.
+- `ANNULEE` par le client (jeton) : `annulee_par = CLIENT`, pas de motif.
+- Jeton d’annulation : seul le hash et une date d’expiration sont stockés. Le jeton en clair est renvoyé à la création puis saisi sur `/reservation/annulation`. **Pas d’envoi d’e-mail.**
 - Pas d’heure de fin.
 - Le personnel peut changer la table pré-affectée tant que le groupe n’est pas arrivé.
 - `REFUSEE` ou `ANNULEE` : libérer `table_bar_id`.
 - Une réservation ne passe en `HONOREE` que si une table est affectée **et** qu’une occupation correspondante est créée.
-- Contrôles horaires futurs (non développés) : jour fermé, fermeture exceptionnelle, hors horaires.
+- Contrôles horaires : jour fermé, fermeture exceptionnelle, hors horaires, plage overnight (`heure_fermeture < heure_ouverture`).
 
 ### Occupations
 
@@ -344,8 +346,8 @@ Ces règles ne sont **pas** encore codées. Elles sont portées par le modèle a
 - `EMPLOYE` : exploitation courante (ludothèque, carte, réservations, tables, occupations, commandes, règlements, horaires, fermetures, modes de paiement).
 - `ADMINISTRATEUR` : droits EMPLOYE + gestion des comptes EMPLOYE + consultation des statistiques.
 - Un administrateur ne peut **pas** créer un autre administrateur depuis l’application.
-- Les comptes administrateurs initiaux seront créés hors parcours applicatif (seed SQL dédié ou opération manuelle, après mise en place du hash).
-- Compte `actif = false` : connexion refusée (à implémenter avec JWT / bcrypt plus tard).
+- Les comptes administrateurs initiaux se créent **hors HTTP**, via `npm run create-admin` (bcrypt). Pas de seed d’utilisateur.
+- Compte `actif = false` : connexion et routes protégées refusées (rechargement MariaDB après JWT).
 
 ### Statistiques (lecture MariaDB, historique MongoDB)
 
@@ -358,14 +360,14 @@ Indicateurs retenus, et uniquement ceux-ci :
 3. Nombre de réservations — toutes les demandes dont `date_reservation` est dans la période, **tous statuts confondus**. Les taux d’annulation et de non-présentation qualifient ensuite cet ensemble.
 4. Taux de remplissage — définition retenue : occupation réelle des places pendant les heures d’ouverture de la période.  
    `somme des places-personnes occupées dans le temps / capacité totale disponible dans le temps pendant les heures d’ouverture`.  
-   Données prévues : `OCCUPATION_TABLE.nombre_personnes`, `date_heure_arrivee`, `date_heure_depart`, `TABLE_BAR.capacite`, `TABLE_BAR.actif`, horaires d’ouverture, fermetures exceptionnelles. Le calcul n’est pas implémenté.
+   Données : `OCCUPATION_TABLE.nombre_personnes`, `date_heure_arrivee`, `date_heure_depart` (ou `Clock.now()` si ouverte), `TABLE_BAR.capacite` et `actif` **actuels**, horaires, fermetures exceptionnelles. Pas d’historique de capacité. Formule détaillée dans [architecture.md](architecture.md).
 5. Taux d’annulation des réservations.
 6. Taux de non-présentation (`NON_HONOREE`).
 7. Panier moyen = CA des commandes clôturées / nombre de commandes clôturées sur la période.
 
 ## Décisions métier retenues
 
-1. **Taux de remplissage** — formule ci-dessus, figée. Pas de calcul développé à ce stade.
+1. **Taux de remplissage** — formule ci-dessus, calculée en live depuis MariaDB. Pas d’historique de capacité des tables.
 2. **Nombre de réservations** — toutes les demandes dont `date_reservation` ∈ période, quel que soit le statut.
 3. **Horaires après minuit** — `fermeture < ouverture` signifie fermeture le lendemain (ex. 18:00 → 02:00). Autorisé par le schéma.
 4. **Clôture d’occupation** — possible si aucune commande, ou commande `ANNULEE`, ou commande `CLOTUREE` réglée. Une commande `OUVERTE` bloque.
@@ -375,5 +377,6 @@ Indicateurs retenus, et uniquement ceux-ci :
 
 - Table CLIENT, authentification client.
 - Réservation de jeu, `RESERVATION_JEU`, lien JEU ↔ OCCUPATION_TABLE.
-- Exemplaires multiples, plan de salle X/Y, pourboires.
-- Envoi d’email, génération/vérification du jeton, JWT, bcrypt, routes métier.
+- Exemplaires multiples, plan de salle X/Y, pourboires, remboursements.
+- Envoi d’e-mail (le code d’annulation s’affiche à l’écran).
+- Rate limiting, HTTPS/reverse proxy de production, CI.
