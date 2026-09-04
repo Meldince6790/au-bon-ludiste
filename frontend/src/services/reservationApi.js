@@ -11,6 +11,13 @@ export function createReservation(payload) {
   })
 }
 
+export function cancelReservationByToken(token) {
+  return request('/api/reservations/annulation', {
+    method: 'POST',
+    body: { token },
+  })
+}
+
 export function fetchReservations(filters = {}) {
   const params = new URLSearchParams()
   if (filters.statut) {

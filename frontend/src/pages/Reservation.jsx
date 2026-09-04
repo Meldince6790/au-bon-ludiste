@@ -1,15 +1,7 @@
-import { useEffect, useState } from 'react'
-import { createReservation, fetchHoraires } from '../services/reservationApi.js'
-
-const JOURS = {
-  1: 'Lundi',
-  2: 'Mardi',
-  3: 'Mercredi',
-  4: 'Jeudi',
-  5: 'Vendredi',
-  6: 'Samedi',
-  7: 'Dimanche',
-}
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import HorairesPublic from '../components/HorairesPublic.jsx'
+import { createReservation } from '../services/reservationApi.js'
 
 const emptyForm = {
   nom: '',
@@ -20,45 +12,13 @@ const emptyForm = {
   nombre_personnes: '2',
 }
 
-function formatHeure(value) {
-  return value ? String(value).slice(0, 5) : ''
-}
-
 function Reservation() {
   const [form, setForm] = useState(emptyForm)
-  const [horaires, setHoraires] = useState([])
-  const [loadingHoraires, setLoadingHoraires] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
   const [clientErrors, setClientErrors] = useState({})
-
-  useEffect(() => {
-    let cancelled = false
-
-    async function loadHoraires() {
-      setLoadingHoraires(true)
-      try {
-        const data = await fetchHoraires()
-        if (!cancelled) {
-          setHoraires(data)
-        }
-      } catch {
-        if (!cancelled) {
-          setHoraires([])
-        }
-      } finally {
-        if (!cancelled) {
-          setLoadingHoraires(false)
-        }
-      }
-    }
-
-    loadHoraires()
-    return () => {
-      cancelled = true
-    }
-  }, [])
+  const [confirmation, setConfirmation] = useState(null)
+  const [copyMessage, setCopyMessage] = useState('')
 
   function handleChange(event) {
     const { name, value } = event.target
@@ -94,7 +54,7 @@ function Reservation() {
     const nextErrors = validate()
     setClientErrors(nextErrors)
     setError('')
-    setSuccess('')
+    setCopyMessage('')
     if (Object.keys(nextErrors).length > 0) {
       return
     }
@@ -109,15 +69,97 @@ function Reservation() {
         heure_arrivee: form.heure_arrivee,
         nombre_personnes: Number.parseInt(form.nombre_personnes, 10),
       })
-      setSuccess(
-        `Demande enregistrée (n° ${created.reservation_id}). Nous vous confirmerons la réservation par la suite.`,
-      )
+      setConfirmation({
+        reservation_id: created.reservation_id,
+        token_annulation: created.token_annulation,
+      })
       setForm(emptyForm)
     } catch (err) {
       setError(err.message)
     } finally {
       setSubmitting(false)
     }
+  }
+
+  async function handleCopyToken() {
+    const token = confirmation?.token_annulation
+    if (!token) {
+      return
+    }
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error('clipboard unavailable')
+      }
+      await navigator.clipboard.writeText(token)
+      setCopyMessage('Code copié.')
+    } catch {
+      setCopyMessage(
+        'La copie automatique n’est pas disponible. Sélectionnez le code ci-dessous pour le copier.',
+      )
+    }
+  }
+
+  if (confirmation) {
+    return (
+      <section>
+        <h1>Demande enregistrée</h1>
+        <div className="game-card">
+          <p className="success-message" role="status">
+            Votre demande n° {confirmation.reservation_id} a bien été prise en
+            compte. Elle est en attente de confirmation par le personnel.
+          </p>
+          <p>
+            Conservez le code d’annulation ci-dessous. Il n’est affiché qu’une
+            seule fois et permet d’annuler plus tard si besoin. Aucun message
+            n’est envoyé automatiquement.
+          </p>
+          {confirmation.token_annulation ? (
+            <>
+              <p>
+                <strong>Code d’annulation</strong>
+              </p>
+              <code className="token-code">{confirmation.token_annulation}</code>
+              <div className="filters-actions">
+                <button type="button" onClick={handleCopyToken}>
+                  Copier le code d’annulation
+                </button>
+                <Link className="cta-link" to="/reservation/annulation">
+                  Annuler une réservation
+                </Link>
+              </div>
+            </>
+          ) : (
+            <p>
+              <Link to="/reservation/annulation">Annuler une réservation</Link>
+            </p>
+          )}
+          {copyMessage ? (
+            <p
+              className={
+                copyMessage.startsWith('Code copié')
+                  ? 'success-message'
+                  : 'error-message'
+              }
+              role="status"
+            >
+              {copyMessage}
+            </p>
+          ) : null}
+        </div>
+        <p>
+          <button
+            type="button"
+            onClick={() => {
+              setConfirmation(null)
+              setCopyMessage('')
+              setError('')
+            }}
+          >
+            Nouvelle demande
+          </button>
+        </p>
+      </section>
+    )
   }
 
   return (
@@ -128,24 +170,7 @@ function Reservation() {
         La demande est enregistrée en attente de confirmation par le personnel.
       </p>
 
-      {loadingHoraires ? <p>Chargement des horaires…</p> : null}
-      {!loadingHoraires && horaires.length > 0 ? (
-        <div className="horaires-public">
-          <h2>Horaires d’ouverture</h2>
-          <ul>
-            {horaires.map((horaire) => (
-              <li key={horaire.horaire_hebdomadaire_id}>
-                <span>{JOURS[horaire.jour_semaine]}</span>
-                <span>
-                  {horaire.ferme
-                    ? 'Fermé'
-                    : `${formatHeure(horaire.heure_ouverture)} – ${formatHeure(horaire.heure_fermeture)}`}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      <HorairesPublic />
 
       <form className="reservation-form" onSubmit={handleSubmit} noValidate>
         <label>
@@ -234,8 +259,15 @@ function Reservation() {
         </button>
       </form>
 
-      {error ? <p className="error-message">{error}</p> : null}
-      {success ? <p className="success-message">{success}</p> : null}
+      {error ? (
+        <p className="error-message" role="alert" aria-live="assertive">
+          {error}
+        </p>
+      ) : null}
+
+      <p>
+        <Link to="/reservation/annulation">Annuler une réservation</Link>
+      </p>
     </section>
   )
 }

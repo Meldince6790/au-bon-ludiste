@@ -62,11 +62,44 @@ body {
 }
 
 button:focus-visible,
+a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
   outline: 2px solid #2c2118;
   outline-offset: 2px;
+}
+
+.home-cta {
+  list-style: none;
+  padding: 0;
+  margin: 1.25rem 0;
+  display: grid;
+  gap: 1rem;
+}
+
+.home-cta .cta-link {
+  margin-top: 0.35rem;
+}
+
+.cta-link {
+  display: inline-block;
+  padding: 0.4rem 0.75rem;
+  background: #2c2118;
+  color: #f4efe6;
+  text-decoration: none;
+}
+
+.token-code {
+  display: block;
+  margin: 0 0 0.75rem;
+  padding: 0.75rem;
+  background: #fffdf8;
+  border: 1px solid #d9cbb8;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.9rem;
+  word-break: break-all;
+  user-select: all;
 }
 
 .admin-nav {
@@ -229,6 +262,13 @@ h1 {
   justify-content: space-between;
   gap: 1rem;
   max-width: 22rem;
+}
+
+@media (max-width: 40rem) {
+  .horaires-public li {
+    flex-direction: column;
+    gap: 0.15rem;
+  }
 }
 
 .admin-list {
