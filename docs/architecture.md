@@ -59,6 +59,24 @@ Les clients n’ont pas de compte. Seul le personnel s’authentifie (JWT + bcry
 - **EMPLOYE** : exploitation courante (ludothèque, carte, réservations, salle, commandes, horaires).
 - **ADMINISTRATEUR** : droits EMPLOYE, gestion des comptes EMPLOYE uniquement, consultation des statistiques. Un administrateur ne crée pas d’autre administrateur depuis l’application.
 
+### Bootstrap administrateur
+
+`seed.sql` ne crée aucun utilisateur. Il n’existe **aucun endpoint HTTP** (public ou authentifié) pour créer un `ADMINISTRATEUR` : `POST /api/utilisateurs` est réservé aux administrateurs déjà connectés et ne produit que des `EMPLOYE`.
+
+Le premier compte se crée uniquement en CLI, depuis le backend :
+
+```bash
+npm run create-admin -- --nom=Dupont --prenom=Alice --email=alice@example.com --password=<mot-de-passe>
+```
+
+Dans Docker :
+
+```bash
+docker compose exec backend npm run create-admin -- --nom=Dupont --prenom=Alice --email=alice@example.com --password=<mot-de-passe>
+```
+
+Le mot de passe n’a pas de valeur par défaut. Il est hashé avec bcrypt (coût 12), comme pour les employés. Un email déjà présent est refusé sans modification du compte existant.
+
 ## Flux de traitement
 
 ```text
