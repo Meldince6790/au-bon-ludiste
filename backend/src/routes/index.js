@@ -242,7 +242,10 @@ router.use(
 );
 router.use(
   '/api/reservations',
-  createReservationsRouter(reservationController, personnel),
+  createReservationsRouter(reservationController, personnel, {
+    createLimiter: options.rateLimiters && options.rateLimiters.reservations,
+    cancelLimiter: options.rateLimiters && options.rateLimiters.annulation,
+  }),
 );
 router.use('/api/horaires', createHorairesRouter(horaireHebdomadaireController, personnel));
 router.use(
@@ -259,7 +262,12 @@ router.use(
   '/api/modes-paiement',
   createModesPaiementRouter(modePaiementController, personnel),
 );
-router.use('/api/auth', createAuthRouter(authController, authenticate));
+router.use(
+  '/api/auth',
+  createAuthRouter(authController, authenticate, {
+    loginLimiter: options.rateLimiters && options.rateLimiters.login,
+  }),
+);
 router.use('/api/utilisateurs', createUtilisateursRouter(utilisateurController, admin));
 router.use(
   '/api/statistiques',

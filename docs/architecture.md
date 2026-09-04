@@ -129,6 +129,25 @@ Routes techniques : `/`, `/health`, `/health/databases`.
 - `authenticate` (`createAuthenticate`) : lit `Authorization: Bearer <token>`. Header absent, format incorrect, jeton invalide ou expiré → **401**.
 - Après `jwt.verify`, l’utilisateur est **rechargé depuis MariaDB** par `sub`. S’il n’existe pas ou si `actif = false` → **401**. Le rôle d’autorisation est celui de la base, pas celui du JWT.
 - `authorizeRoles(...roles)` : utilisateur authentifié mais rôle insuffisant → **403** (jamais transformé en 401).
+- Helmet est appliqué globalement dans `createApp` : headers de sécurité par défaut, **sans CSP** (l’API ne sert pas le HTML ; le domaine d’hébergement n’est pas encore fixé). `Cross-Origin-Resource-Policy: cross-origin` pour ne pas casser CORS avec le frontend sur une autre origine.
+- Rate limiting (`express-rate-limit`), **uniquement** sur :
+  - `POST /api/auth/login` — 10 requêtes / 15 min / IP (brute force) ;
+  - `POST /api/reservations` — 10 / 15 min / IP (spam) ;
+  - `POST /api/reservations/annulation` — 20 / 15 min / IP (endpoint public, charge DB/hash même si le jeton est imprévisible).
+  Dépassement → **429** `{ "message": "Trop de requêtes, réessayez plus tard." }`. Pas de limiteur global : les GET publics (ludothèque, carte, horaires, health) restent libres.
+- `trust proxy` n’est **pas** configuré. Le limiteur utilise `req.ip` de la connexion directe (dev, CI, Docker actuel). Derrière un reverse proxy, il faudra l’activer de façon **contrôlée** pour que l’IP client soit correcte, sinon le rate limiting serait inefficace ou trop large.
+
+### Configuration au démarrage
+
+`server.js` appelle `validateEnv` **avant** `createApp()`. Variables exigées (valeur jamais loguée) : `JWT_SECRET`, `DB_HOST`, `DB_PORT` (entier 1–65535), `DB_USER`, `DB_PASSWORD` (peut être une chaîne vide), `DB_NAME`, `MONGODB_URI`, `FRONTEND_ORIGIN` (URL `http`/`https`). `NODE_ENV` est optionnel ; s’il est défini, uniquement `development`, `test` ou `production`. `production` masque les messages des erreurs 500.
+
+`MONGODB_URI` est une **variable de configuration** obligatoire. La **disponibilité** de Mongo reste optionnelle : `connectMongo()` peut échouer, l’API démarre, les KPI live MariaDB fonctionnent, les snapshots → 503.
+
+Les tests HTTP n’utilisent pas `server.js` : `createApp({ pool, clock })` reste importable sans valider tout le `.env` ni écouter un port fixe.
+
+### Arrêt propre
+
+`SIGTERM` et `SIGINT` : plus de nouvelles connexions HTTP, `server.close()`, `pool.end()`, `mongoose.disconnect()` si une connexion existe. Un second signal est ignoré. Délai max 10 s puis exit 1. Cette logique n’est pas dans `app.js`.
 
 ### Matrice d’autorisation
 
@@ -215,4 +234,4 @@ node --test --test-concurrency=1 --test-timeout=120000 test/*.test.js
 - Pas de Mongo (KPI live MariaDB-only), pas de Vitest/Jest/Supertest, pas de mocks massifs des repositories.
 - Horloge : `FakeClock` injectée (`now()`, `set()`, `advanceMs`), pas l’horloge système pour les scénarios temporels.
 - Secret JWT de test imposé en mémoire par les helpers, distinct de `JWT_SECRET` de production.
-- Domaines couverts : authentification / autorisation, réservations (créneau ouvert, jour fermé, overnight, annulation, expiration du jeton), commandes / règlements, un scénario de statistiques live.
+- Domaines couverts : authentification / autorisation, réservations (créneau ouvert, jour fermé, overnight, annulation, expiration du jeton), commandes / règlements, un scénario de statistiques live, headers Helmet, rate limiting, validation d’environnement, arrêt propre unitaire.

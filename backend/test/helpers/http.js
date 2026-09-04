@@ -1,7 +1,18 @@
 const createApp = require('../../src/app');
 const { TEST_JWT_SECRET } = require('./db');
 
-async function startTestServer({ pool, clock, jwtSecret = TEST_JWT_SECRET } = {}) {
+const TEST_RATE_LIMIT = {
+  login: { windowMs: 60_000, limit: 1000 },
+  reservations: { windowMs: 60_000, limit: 1000 },
+  annulation: { windowMs: 60_000, limit: 1000 },
+};
+
+async function startTestServer({
+  pool,
+  clock,
+  jwtSecret = TEST_JWT_SECRET,
+  rateLimit = TEST_RATE_LIMIT,
+} = {}) {
   if (!pool) {
     throw new Error('startTestServer : un pool MariaDB de test est obligatoire');
   }
@@ -12,6 +23,7 @@ async function startTestServer({ pool, clock, jwtSecret = TEST_JWT_SECRET } = {}
     jwtSecret,
     jwtExpiresIn: '8h',
     checkMongoDb: async () => {},
+    rateLimit,
   });
 
   const server = await new Promise((resolve, reject) => {

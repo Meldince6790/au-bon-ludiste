@@ -39,7 +39,7 @@ Connexion sur `/connexion`, back-office sur `/administration` :
 | Couche | Technologies |
 | --- | --- |
 | Frontend | React 19, Vite, JavaScript, React Router |
-| Backend | Node.js 22, Express CommonJS |
+| Backend | Node.js 22, Express CommonJS, Helmet, express-rate-limit |
 | Bases | MariaDB 11 (`mysql2/promise`), MongoDB 7 (Mongoose) |
 | Auth | JWT (`jsonwebtoken`), bcrypt coût 12 |
 | Tests API | `node:test`, `fetch` natif, MariaDB réelle |
@@ -93,9 +93,9 @@ Renseigner au minimum :
 | `MARIADB_ROOT_PASSWORD` | Root MariaDB (Compose + création éventuelle de la base de test) |
 | `JWT_SECRET` | Secret HMAC **obligatoire**, sans valeur par défaut |
 | `JWT_EXPIRES_IN` | Durée du jeton (défaut `8h` si omis) |
-| `FRONTEND_ORIGIN` | Origine CORS (défaut `http://localhost:5173`) |
+| `FRONTEND_ORIGIN` | Origine CORS, **obligatoire** au démarrage de l’API |
 | `VITE_API_URL` | URL de l’API **vue par le navigateur** (défaut `http://localhost:3000`) |
-| `MONGODB_URI` | Surchargé dans Compose vers le service `mongodb` |
+| `MONGODB_URI` | URI de configuration Mongo (Compose la surcharge vers le service `mongodb`). Une panne Mongo n’empêche pas l’API de démarrer. |
 
 Dans Compose, `DB_HOST=mariadb` est imposé au conteneur backend. `VITE_API_URL` doit rester joignable **depuis le navigateur** (en local : `http://localhost:3000`), pas le hostname Docker `backend`.
 
@@ -216,6 +216,11 @@ Routes techniques : `/`, `/health`, `/health/databases`.
 
 ## Sécurité (ce qui existe)
 
+- Helmet : headers de sécurité sobres (pas de CSP liée à un domaine d’hébergement)
+- Rate limiting (`express-rate-limit`) : `POST /api/auth/login` (10 / 15 min), `POST /api/reservations` (10 / 15 min), `POST /api/reservations/annulation` (20 / 15 min). Pas de limiteur global. Dépassement → **429** générique.
+- Validation d’environnement au démarrage de `server.js` (noms des variables uniquement)
+- Arrêt propre : SIGTERM / SIGINT ferment HTTP, le pool MariaDB, puis Mongoose
+- `trust proxy` n’est **pas** activé : à revoir seulement lorsque l’API sera derrière un reverse proxy
 - Mots de passe : bcrypt, coût **12** ; jamais renvoyés en JSON
 - `JWT_SECRET` obligatoire (aucun fallback)
 - Route protégée : `jwt.verify` puis **rechargement** de l’utilisateur et du rôle depuis MariaDB ; compte inexistant ou `actif = false` → 401
@@ -230,8 +235,7 @@ Ce n’est pas une « sécurité absolue » ni une conformité réglementaire.
 Limites avant une mise en production réelle :
 
 - JWT dans `localStorage` (`abl_auth_token`) : un XSS pourrait le lire
-- Pas de rate limiting sur le login
-- HTTPS / reverse proxy à prévoir
+- HTTPS / reverse proxy à prévoir (`trust proxy` n’est pas activé pour l’instant)
 - Ports MariaDB (3306) et MongoDB (27017) publiés pour le développement : ne pas les exposer publiquement
 - Pas d’e-mail transactionnel (le code d’annulation s’affiche à l’écran)
 

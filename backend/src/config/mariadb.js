@@ -22,7 +22,12 @@ async function checkConnection() {
   }
 }
 
+async function closePool() {
+  await pool.end();
+}
+
 module.exports = {
   pool,
   checkConnection,
+  closePool,
 };
