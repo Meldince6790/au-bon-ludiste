@@ -128,3 +128,48 @@ h1 {
   justify-content: space-between;
   gap: 1rem;
 }
+
+.reservation-form {
+  display: grid;
+  gap: 0.85rem;
+  margin: 1.25rem 0;
+  max-width: 28rem;
+}
+
+.reservation-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.reservation-form input {
+  padding: 0.4rem 0.45rem;
+}
+
+.success-message {
+  color: #1b5e20;
+}
+
+.horaires-public {
+  margin: 1.25rem 0;
+}
+
+.horaires-public h2 {
+  font-size: 1.1rem;
+  margin: 0 0 0.5rem;
+}
+
+.horaires-public ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.horaires-public li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: 22rem;
+}

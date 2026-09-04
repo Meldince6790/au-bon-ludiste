@@ -10,6 +10,7 @@ const pool = mysql.createPool({
   connectionLimit: 10,
   connectTimeout: 5000,
   namedPlaceholders: true,
+  dateStrings: true,
 });
 
 async function checkConnection() {

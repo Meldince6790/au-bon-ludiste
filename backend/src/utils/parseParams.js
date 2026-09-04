@@ -78,10 +78,93 @@ function parsePrix(value, label = 'prix') {
   return Number(raw).toFixed(2);
 }
 
+function parseDate(value, label = 'date') {
+  if (value === undefined || value === null || value === '') {
+    throw new AppError(`${label} est obligatoire`, 400);
+  }
+
+  const raw = String(value).trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    throw new AppError(`${label} invalide`, 400);
+  }
+
+  const [year, month, day] = raw.split('-').map(Number);
+  const date = new Date(year, month - 1, day);
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    throw new AppError(`${label} invalide`, 400);
+  }
+
+  return raw;
+}
+
+function parseOptionalDate(value, label = 'date') {
+  if (value === undefined || value === null || value === '') {
+    return null;
+  }
+  return parseDate(value, label);
+}
+
+function parseTime(value, label = 'heure') {
+  if (value === undefined || value === null || value === '') {
+    throw new AppError(`${label} est obligatoire`, 400);
+  }
+
+  const raw = String(value).trim();
+  const match = raw.match(/^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/);
+  if (!match) {
+    throw new AppError(`${label} invalide`, 400);
+  }
+
+  return `${match[1]}:${match[2]}:${match[3] || '00'}`;
+}
+
+function parseOptionalTime(value, label = 'heure') {
+  if (value === undefined || value === null || value === '') {
+    return null;
+  }
+  return parseTime(value, label);
+}
+
+function parseEmail(value) {
+  const email = parseOptionalString(value);
+  if (!email) {
+    throw new AppError('L’email est obligatoire', 400);
+  }
+  if (email.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new AppError('email invalide', 400);
+  }
+  return email;
+}
+
+function parseTelephone(value) {
+  const telephone = parseOptionalString(value);
+  if (!telephone) {
+    throw new AppError('Le téléphone est obligatoire', 400);
+  }
+  if (telephone.length > 30) {
+    throw new AppError('téléphone invalide', 400);
+  }
+  const digits = telephone.replace(/\D/g, '');
+  if (digits.length < 8 || digits.length > 15 || !/^\+?[0-9 .\-]+$/.test(telephone)) {
+    throw new AppError('téléphone invalide', 400);
+  }
+  return telephone;
+}
+
 module.exports = {
   parseRequiredId,
   parseOptionalInteger,
   parseOptionalBoolean,
   parseOptionalString,
   parsePrix,
+  parseDate,
+  parseOptionalDate,
+  parseTime,
+  parseOptionalTime,
+  parseEmail,
+  parseTelephone,
 };
