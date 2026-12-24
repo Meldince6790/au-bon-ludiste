@@ -1,0 +1,82 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 16
+skinparam defaultFontColor #17324B
+skinparam ArrowColor #46627A
+skinparam ArrowFontColor #193B53
+skinparam ArrowFontSize 15
+skinparam ActorBorderColor #233F57
+skinparam ActorBackgroundColor #FFFFFF
+skinparam ActorFontStyle bold
+skinparam ActorFontSize 16
+skinparam TitleFontSize 21
+skinparam TitleFontColor #183850
+skinparam sequence {
+  ArrowThickness 1.4
+  ParticipantBackgroundColor #EAF3FA
+  ParticipantBorderColor #567A96
+  ParticipantFontStyle bold
+  LifeLineBorderColor #7895A8
+  GroupBorderColor #547589
+  GroupBackgroundColor #EAF3FA
+  GroupHeaderFontSize 15
+  GroupFontSize 15
+  DividerBackgroundColor #EFF5F8
+  DividerBorderColor #AAC0D0
+  DividerFontSize 15
+  MessageAlign center
+}
+skinparam BoundaryBorderColor #167261
+skinparam ControlBorderColor #42667F
+skinparam ControlBackgroundColor #EAF3FA
+skinparam DatabaseBorderColor #94601B
+skinparam ParticipantPadding 8
+skinparam BoxPadding 6
+skinparam SequenceMessageAlign center
+skinparam NoteBackgroundColor #F2F6F9
+skinparam NoteBorderColor #8AA1AF
+skinparam NoteFontSize 15
+hide footbox
+title Enregistrer un règlement sur une commande de 7 €
+actor Personnel as P
+boundary "SalleAdmin\nReact" as UI #D8F3EC
+control "API Express\nCommandeController" as API
+control "CommandeService\net dépôts SQL" as S
+database "MariaDB" as DB #FCEED9
+
+== Saisie et validation ==
+P -> UI : Choisir le mode de paiement,\nsaisir le montant et valider
+UI -> API : POST /api/commandes/{id}/reglements\nmode_paiement_id, montant
+API -> API : Vérifier le jeton,\nle rôle et l’identifiant
+API -> S : addReglement(id, données)
+S -> S : Contrôler l’identifiant du mode\net le montant positif
+== Contrôles dans la transaction ==
+note over UI, API #F2F6F9
+  Le verrou sur la commande évite que deux encaissements
+  simultanés utilisent le même solde.
+end note
+S -> DB : BEGIN
+S -> DB : SELECT … FOR UPDATE
+DB --> S : Commande ouverte
+S -> DB : Lire le mode de paiement
+DB --> S : Mode actif
+S -> DB : Calculer le reste à payer
+DB --> S : Total 7 €, reste 7 €
+
+alt#E2F4EC #F5FBF8 montant ≤ reste à payer, ici 7 €
+  S -> DB : INSERT INTO reglement
+  S -> DB : Relire le détail
+  DB --> S : Reste 0 €, statut OUVERTE
+  S -> DB : COMMIT
+  S --> API : Commande actualisée
+  API --> UI : HTTP 201 · détail de la commande
+  UI --> P : « Règlement enregistré. »
+else #FFF5ED montant > reste à payer, ici 8 €
+  S -> DB : ROLLBACK
+  S --> API : AppError (409)
+  API --> UI : HTTP 409 · message d’erreur
+  UI --> P : Afficher le motif du refus
+end
+@enduml
