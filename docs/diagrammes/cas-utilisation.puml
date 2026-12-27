@@ -1,0 +1,75 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 16
+skinparam defaultFontColor #17324B
+skinparam ArrowColor #46627A
+skinparam ArrowFontColor #193B53
+skinparam ArrowFontSize 15
+skinparam ActorBorderColor #233F57
+skinparam ActorBackgroundColor #FFFFFF
+skinparam ActorFontStyle bold
+skinparam ActorFontSize 16
+skinparam TitleFontSize 21
+skinparam TitleFontColor #183850
+left to right direction
+skinparam nodesep 16
+skinparam ranksep 75
+skinparam packageStyle rectangle
+skinparam rectangleBorderColor #7993A7
+skinparam rectangleFontSize 18
+skinparam rectangleFontStyle bold
+skinparam usecaseBorderColor #67899F
+skinparam usecaseFontSize 16
+skinparam usecaseBackgroundColor #EEF5FA
+
+skinparam noteBackgroundColor #F1F9F6
+skinparam noteBorderColor #548A7E
+skinparam noteFontSize 15
+
+actor "Visiteur" as V
+actor "Employé" as E
+actor "Administrateur" as A
+
+rectangle "Au Bon Ludiste" {
+  usecase "Consulter la ludothèque" as Jeux #E1F4EE
+  usecase "Consulter la carte" as Carte #E1F4EE
+  usecase "Consulter les horaires" as Heures #E1F4EE
+  usecase "Filtrer les jeux" as Filtre #E1F4EE
+  usecase "Demander une réservation" as Resa #C2E8DD
+  usecase "Annuler sa réservation" as Annul #C2E8DD
+  note right of Annul
+    Code d’annulation valide requis.
+    La réservation doit être
+    en attente ou confirmée.
+  end note
+  usecase "Se connecter" as Auth
+  usecase "Gérer les réservations" as Reservations
+  usecase "Gérer les horaires et\nles fermetures" as Horaires
+  usecase "Gérer les jeux et la carte" as Catalogue
+  usecase "Gérer les tables et\nleur occupation" as Salle
+  usecase "Gérer les commandes" as Commandes
+  usecase "Enregistrer un règlement" as Payer #C9E5FA
+  usecase "Clôturer une commande" as Cloture
+  usecase "Gérer les comptes\ndu personnel" as Comptes #FCEED9
+  usecase "Consulter les statistiques" as Stats #FCEED9
+}
+V -- Jeux
+V -- Carte
+V -- Heures
+V -- Filtre
+V -- Resa
+V -- Annul
+E -- Auth
+E -- Reservations
+E -- Horaires
+E -- Catalogue
+E -- Salle
+E -- Commandes
+E -- Payer
+E -- Cloture
+A -- Comptes
+A -- Stats
+A --|> E
+@enduml
