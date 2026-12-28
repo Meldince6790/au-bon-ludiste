@@ -6,7 +6,7 @@ import ReservationsAdmin from '../components/admin/ReservationsAdmin.jsx'
 import SalleAdmin from '../components/admin/SalleAdmin.jsx'
 import PersonnelAdmin from '../components/PersonnelAdmin.jsx'
 import StatistiquesAdmin from '../components/StatistiquesAdmin.jsx'
-import { useAuth } from '../context/AuthContext.jsx'
+import { useAuth } from '../context/useAuth.js'
 
 const SECTIONS_COMMUNES = [
   { id: 'reservations', label: 'Réservations' },

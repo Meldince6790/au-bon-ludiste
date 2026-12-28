@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
+import { useAdminLoad } from '../../hooks/useAdminLoad.js'
 import {
   createFermetureExceptionnelle,
   deleteFermetureExceptionnelle,
@@ -22,6 +23,13 @@ function horaireToForm(horaire) {
   }
 }
 
+function fetchHorairesData() {
+  return Promise.all([
+    fetchHoraires(),
+    fetchFermeturesExceptionnelles(),
+  ])
+}
+
 function HorairesAdmin() {
   const [horaires, setHoraires] = useState([])
   const [fermetures, setFermetures] = useState([])
@@ -29,44 +37,31 @@ function HorairesAdmin() {
   const [fermetureForm, setFermetureForm] = useState(emptyFermeture)
   const [fermetureEdits, setFermetureEdits] = useState({})
   const [pendingFermetureId, setPendingFermetureId] = useState(null)
-  const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
-  async function loadHoraires() {
-    setLoading(true)
-    setError('')
-    try {
-      const [horairesData, fermeturesData] = await Promise.all([
-        fetchHoraires(),
-        fetchFermeturesExceptionnelles(),
-      ])
-      setHoraires(horairesData)
-      setFermetures(fermeturesData)
-      const nextHoraireEdits = {}
-      for (const horaire of horairesData) {
-        nextHoraireEdits[horaire.horaire_hebdomadaire_id] = horaireToForm(horaire)
-      }
-      setHoraireEdits(nextHoraireEdits)
-      const nextFermetureEdits = {}
-      for (const fermeture of fermeturesData) {
-        nextFermetureEdits[fermeture.fermeture_exceptionnelle_id] = {
-          date_fermeture: formatCivilDate(fermeture.date_fermeture),
-          motif: fermeture.motif,
-        }
-      }
-      setFermetureEdits(nextFermetureEdits)
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setLoading(false)
+  const applyHoraires = useCallback(([horairesData, fermeturesData]) => {
+    setHoraires(horairesData)
+    setFermetures(fermeturesData)
+    const nextHoraireEdits = {}
+    for (const horaire of horairesData) {
+      nextHoraireEdits[horaire.horaire_hebdomadaire_id] = horaireToForm(horaire)
     }
-  }
-
-  useEffect(() => {
-    loadHoraires()
+    setHoraireEdits(nextHoraireEdits)
+    const nextFermetureEdits = {}
+    for (const fermeture of fermeturesData) {
+      nextFermetureEdits[fermeture.fermeture_exceptionnelle_id] = {
+        date_fermeture: formatCivilDate(fermeture.date_fermeture),
+        motif: fermeture.motif,
+      }
+    }
+    setFermetureEdits(nextFermetureEdits)
   }, [])
+
+  const { loading, error, setError, reload } = useAdminLoad(
+    fetchHorairesData,
+    applyHoraires,
+  )
 
   async function runAction(work, successMessage) {
     setError('')
@@ -77,7 +72,7 @@ function HorairesAdmin() {
       if (successMessage) {
         setSuccess(successMessage)
       }
-      await loadHoraires()
+      await reload()
     } catch (err) {
       setError(err.message)
     } finally {

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
+import { useAdminLoad } from '../../hooks/useAdminLoad.js'
 import {
   createCategorieConsommation,
   createConsommation,
@@ -24,6 +25,13 @@ const emptyFormat = {
   actif: true,
 }
 
+function fetchCarteData() {
+  return Promise.all([
+    fetchCategoriesConsommationGestion(),
+    fetchConsommationsGestion(),
+  ])
+}
+
 function CarteAdmin() {
   const [categories, setCategories] = useState([])
   const [consommations, setConsommations] = useState([])
@@ -34,62 +42,49 @@ function CarteAdmin() {
   const [formatCreates, setFormatCreates] = useState({})
   const [formatEdits, setFormatEdits] = useState({})
   const [pendingCategorieId, setPendingCategorieId] = useState(null)
-  const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
-  async function loadCarte() {
-    setLoading(true)
-    setError('')
-    try {
-      const [categoriesData, consommationsData] = await Promise.all([
-        fetchCategoriesConsommationGestion(),
-        fetchConsommationsGestion(),
-      ])
-      setCategories(categoriesData)
-      setConsommations(consommationsData)
-      const nextCategorieEdits = {}
-      for (const categorie of categoriesData) {
-        nextCategorieEdits[categorie.categorie_consommation_id] = {
-          libelle: categorie.libelle,
-        }
+  const applyCarte = useCallback(([categoriesData, consommationsData]) => {
+    setCategories(categoriesData)
+    setConsommations(consommationsData)
+    const nextCategorieEdits = {}
+    for (const categorie of categoriesData) {
+      nextCategorieEdits[categorie.categorie_consommation_id] = {
+        libelle: categorie.libelle,
       }
-      setCategorieEdits(nextCategorieEdits)
-      const nextConsommationEdits = {}
-      const nextFormatCreates = {}
-      const nextFormatEdits = {}
-      for (const consommation of consommationsData) {
-        nextConsommationEdits[consommation.consommation_id] = {
-          nom: consommation.nom,
-          description: consommation.description || '',
-          disponible: consommation.disponible,
-          categorie_consommation_id: String(
-            consommation.categorie.categorie_consommation_id,
-          ),
-        }
-        nextFormatCreates[consommation.consommation_id] = { ...emptyFormat }
-        for (const format of consommation.formats) {
-          nextFormatEdits[format.format_consommation_id] = {
-            libelle: format.libelle,
-            prix: prixToInput(format.prix),
-            actif: format.actif,
-          }
-        }
-      }
-      setConsommationEdits(nextConsommationEdits)
-      setFormatCreates(nextFormatCreates)
-      setFormatEdits(nextFormatEdits)
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setLoading(false)
     }
-  }
-
-  useEffect(() => {
-    loadCarte()
+    setCategorieEdits(nextCategorieEdits)
+    const nextConsommationEdits = {}
+    const nextFormatCreates = {}
+    const nextFormatEdits = {}
+    for (const consommation of consommationsData) {
+      nextConsommationEdits[consommation.consommation_id] = {
+        nom: consommation.nom,
+        description: consommation.description || '',
+        disponible: consommation.disponible,
+        categorie_consommation_id: String(
+          consommation.categorie.categorie_consommation_id,
+        ),
+      }
+      nextFormatCreates[consommation.consommation_id] = { ...emptyFormat }
+      for (const format of consommation.formats) {
+        nextFormatEdits[format.format_consommation_id] = {
+          libelle: format.libelle,
+          prix: prixToInput(format.prix),
+          actif: format.actif,
+        }
+      }
+    }
+    setConsommationEdits(nextConsommationEdits)
+    setFormatCreates(nextFormatCreates)
+    setFormatEdits(nextFormatEdits)
   }, [])
+
+  const { loading, error, setError, reload } = useAdminLoad(
+    fetchCarteData,
+    applyCarte,
+  )
 
   async function runAction(work, successMessage) {
     setError('')
@@ -100,7 +95,7 @@ function CarteAdmin() {
       if (successMessage) {
         setSuccess(successMessage)
       }
-      await loadCarte()
+      await reload()
     } catch (err) {
       setError(err.message)
     } finally {
