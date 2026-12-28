@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
+import { useAdminLoad } from '../../hooks/useAdminLoad.js'
 import { fetchReservations, updateReservation } from '../../services/reservationApi.js'
 import { fetchTables } from '../../services/tablesApi.js'
 import {
@@ -27,49 +28,51 @@ function tableLabel(tables, tableBarId) {
   return table ? `Table ${table.numero} (${table.capacite} places)` : `Table #${tableBarId}`
 }
 
+function fetchReservationsData(statutFiltre) {
+  return Promise.all([
+    fetchReservations(statutFiltre ? { statut: statutFiltre } : {}),
+    fetchTables(),
+  ])
+}
+
 function ReservationsAdmin() {
   const [reservations, setReservations] = useState([])
   const [tables, setTables] = useState([])
   const [statutFiltre, setStatutFiltre] = useState('')
   const [tableDrafts, setTableDrafts] = useState({})
   const [motifs, setMotifs] = useState({})
-  const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
-  async function loadReservations() {
-    setLoading(true)
-    setError('')
-    try {
-      const [list, tablesData] = await Promise.all([
-        fetchReservations(statutFiltre ? { statut: statutFiltre } : {}),
-        fetchTables(),
-      ])
-      setReservations(list)
-      setTables(tablesData)
-      const nextDrafts = {}
-      const nextMotifs = {}
-      for (const reservation of list) {
-        nextDrafts[reservation.reservation_id] =
-          reservation.table_bar_id == null ? '' : String(reservation.table_bar_id)
-        nextMotifs[reservation.reservation_id] = {
-          motif_refus: reservation.motif_refus || '',
-          motif_annulation: reservation.motif_annulation || '',
-        }
+  const applyReservations = useCallback(([list, tablesData]) => {
+    setReservations(list)
+    setTables(tablesData)
+    const nextDrafts = {}
+    const nextMotifs = {}
+    for (const reservation of list) {
+      nextDrafts[reservation.reservation_id] =
+        reservation.table_bar_id == null ? '' : String(reservation.table_bar_id)
+      nextMotifs[reservation.reservation_id] = {
+        motif_refus: reservation.motif_refus || '',
+        motif_annulation: reservation.motif_annulation || '',
       }
-      setTableDrafts(nextDrafts)
-      setMotifs(nextMotifs)
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setLoading(false)
     }
-  }
+    setTableDrafts(nextDrafts)
+    setMotifs(nextMotifs)
+  }, [])
 
-  useEffect(() => {
-    loadReservations()
-  }, [statutFiltre])
+  const { loading, error, setError, reload } = useAdminLoad(
+    fetchReservationsData,
+    applyReservations,
+  )
+
+  function handleStatutChange(event) {
+    const statut = event.target.value
+    setStatutFiltre(statut)
+    setReservations([])
+    setSuccess('')
+    reload(statut)
+  }
 
   async function runAction(work, successMessage) {
     setError('')
@@ -80,7 +83,7 @@ function ReservationsAdmin() {
       if (successMessage) {
         setSuccess(successMessage)
       }
-      await loadReservations()
+      await reload(statutFiltre)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -98,7 +101,8 @@ function ReservationsAdmin() {
           Statut
           <select
             value={statutFiltre}
-            onChange={(event) => setStatutFiltre(event.target.value)}
+            onChange={handleStatutChange}
+            disabled={busy}
           >
             <option value="">Tous</option>
             {STATUTS_FILTRE.filter(Boolean).map((statut) => (
@@ -108,7 +112,7 @@ function ReservationsAdmin() {
             ))}
           </select>
         </label>
-        <button type="button" onClick={() => loadReservations()} disabled={loading || busy}>
+        <button type="button" onClick={() => reload(statutFiltre)} disabled={loading || busy}>
           Actualiser
         </button>
       </div>
@@ -116,10 +120,10 @@ function ReservationsAdmin() {
       {loading ? <p>Chargement des réservations…</p> : null}
       {error ? <p className="error-message">{error}</p> : null}
       {success ? <p className="success-message">{success}</p> : null}
-      {!loading && reservations.length === 0 ? <p>Aucune réservation.</p> : null}
+      {!loading && !error && reservations.length === 0 ? <p>Aucune réservation.</p> : null}
 
       <ul className="admin-list">
-        {reservations.map((reservation) => {
+        {!loading && reservations.map((reservation) => {
           const modifiable = STATUTS_MODIFIABLES.includes(reservation.statut)
           const motif = motifs[reservation.reservation_id] || {
             motif_refus: '',

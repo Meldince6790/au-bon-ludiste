@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
+import { useAdminLoad } from '../hooks/useAdminLoad.js'
 import {
   createUtilisateur,
   fetchUtilisateurs,
@@ -18,39 +19,29 @@ function roleLabel(role) {
 
 function PersonnelAdmin() {
   const [utilisateurs, setUtilisateurs] = useState([])
-  const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [createForm, setCreateForm] = useState(emptyCreate)
   const [edits, setEdits] = useState({})
 
-  async function loadPersonnel() {
-    setLoading(true)
-    setError('')
-    try {
-      const list = await fetchUtilisateurs()
-      setUtilisateurs(list)
-      const nextEdits = {}
-      for (const utilisateur of list) {
-        nextEdits[utilisateur.utilisateur_id] = {
-          nom: utilisateur.nom,
-          prenom: utilisateur.prenom,
-          email: utilisateur.email,
-          password: '',
-        }
+  const applyPersonnel = useCallback((list) => {
+    setUtilisateurs(list)
+    const nextEdits = {}
+    for (const utilisateur of list) {
+      nextEdits[utilisateur.utilisateur_id] = {
+        nom: utilisateur.nom,
+        prenom: utilisateur.prenom,
+        email: utilisateur.email,
+        password: '',
       }
-      setEdits(nextEdits)
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setLoading(false)
     }
-  }
-
-  useEffect(() => {
-    loadPersonnel()
+    setEdits(nextEdits)
   }, [])
+
+  const { loading, error, setError, reload } = useAdminLoad(
+    fetchUtilisateurs,
+    applyPersonnel,
+  )
 
   async function runAction(work, successMessage) {
     setError('')
@@ -61,7 +52,7 @@ function PersonnelAdmin() {
       if (successMessage) {
         setSuccess(successMessage)
       }
-      await loadPersonnel()
+      await reload()
     } catch (err) {
       setError(err.message)
     } finally {

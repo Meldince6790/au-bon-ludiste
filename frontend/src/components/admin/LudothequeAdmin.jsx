@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
+import { useAdminLoad } from '../../hooks/useAdminLoad.js'
 import {
   createJeu,
   createTypeJeu,
@@ -45,6 +46,13 @@ function jeuPayload(form) {
   }
 }
 
+function fetchCatalogueData() {
+  return Promise.all([
+    fetchTypesJeuGestion(),
+    fetchJeuxGestion(),
+  ])
+}
+
 function LudothequeAdmin() {
   const [types, setTypes] = useState([])
   const [jeux, setJeux] = useState([])
@@ -53,41 +61,28 @@ function LudothequeAdmin() {
   const [createForm, setCreateForm] = useState(emptyJeu)
   const [jeuEdits, setJeuEdits] = useState({})
   const [pendingTypeId, setPendingTypeId] = useState(null)
-  const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
-  async function loadCatalogue() {
-    setLoading(true)
-    setError('')
-    try {
-      const [typesData, jeuxData] = await Promise.all([
-        fetchTypesJeuGestion(),
-        fetchJeuxGestion(),
-      ])
-      setTypes(typesData)
-      setJeux(jeuxData)
-      const nextTypeEdits = {}
-      for (const type of typesData) {
-        nextTypeEdits[type.type_jeu_id] = { libelle: type.libelle }
-      }
-      setTypeEdits(nextTypeEdits)
-      const nextJeuEdits = {}
-      for (const jeu of jeuxData) {
-        nextJeuEdits[jeu.jeu_id] = jeuToForm(jeu)
-      }
-      setJeuEdits(nextJeuEdits)
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setLoading(false)
+  const applyCatalogue = useCallback(([typesData, jeuxData]) => {
+    setTypes(typesData)
+    setJeux(jeuxData)
+    const nextTypeEdits = {}
+    for (const type of typesData) {
+      nextTypeEdits[type.type_jeu_id] = { libelle: type.libelle }
     }
-  }
-
-  useEffect(() => {
-    loadCatalogue()
+    setTypeEdits(nextTypeEdits)
+    const nextJeuEdits = {}
+    for (const jeu of jeuxData) {
+      nextJeuEdits[jeu.jeu_id] = jeuToForm(jeu)
+    }
+    setJeuEdits(nextJeuEdits)
   }, [])
+
+  const { loading, error, setError, reload } = useAdminLoad(
+    fetchCatalogueData,
+    applyCatalogue,
+  )
 
   async function runAction(work, successMessage) {
     setError('')
@@ -98,7 +93,7 @@ function LudothequeAdmin() {
       if (successMessage) {
         setSuccess(successMessage)
       }
-      await loadCatalogue()
+      await reload()
     } catch (err) {
       setError(err.message)
     } finally {

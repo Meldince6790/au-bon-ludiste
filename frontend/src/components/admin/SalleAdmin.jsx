@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
+import { useAdminLoad } from '../../hooks/useAdminLoad.js'
 import { fetchConsommations } from '../../services/carteApi.js'
 import {
   addLigneCommande,
@@ -29,6 +30,16 @@ const emptyTableForm = {
   capacite: '4',
 }
 
+function fetchSalleData() {
+  return Promise.all([
+    fetchTables(),
+    fetchOccupations({ ouvertes: true }),
+    fetchCommandes({ statut: 'OUVERTE' }),
+    fetchConsommations(),
+    fetchModesPaiement(),
+  ])
+}
+
 function SalleAdmin() {
   const [tables, setTables] = useState([])
   const [occupations, setOccupations] = useState([])
@@ -47,51 +58,34 @@ function SalleAdmin() {
   const [quantites, setQuantites] = useState({})
   const [pendingTableId, setPendingTableId] = useState(null)
   const [pendingCommandeCancel, setPendingCommandeCancel] = useState(false)
-  const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
-  async function loadSalle() {
-    setLoading(true)
-    setError('')
-    try {
-      const [tablesData, occupationsData, commandesData, consommationsData, modesData] =
-        await Promise.all([
-          fetchTables(),
-          fetchOccupations({ ouvertes: true }),
-          fetchCommandes({ statut: 'OUVERTE' }),
-          fetchConsommations(),
-          fetchModesPaiement(),
-        ])
-      setTables(tablesData)
-      setOccupations(occupationsData)
-      setCommandesOuvertes(commandesData)
-      setConsommations(consommationsData)
-      setModes(modesData)
-      const nextTableEdits = {}
-      for (const table of tablesData) {
-        nextTableEdits[table.table_bar_id] = {
-          numero: table.numero,
-          capacite: String(table.capacite),
-        }
+  const applySalle = useCallback(([tablesData, occupationsData, commandesData, consommationsData, modesData]) => {
+    setTables(tablesData)
+    setOccupations(occupationsData)
+    setCommandesOuvertes(commandesData)
+    setConsommations(consommationsData)
+    setModes(modesData)
+    const nextTableEdits = {}
+    for (const table of tablesData) {
+      nextTableEdits[table.table_bar_id] = {
+        numero: table.numero,
+        capacite: String(table.capacite),
       }
-      setTableEdits(nextTableEdits)
-      const nextModeEdits = {}
-      for (const mode of modesData) {
-        nextModeEdits[mode.mode_paiement_id] = { libelle: mode.libelle }
-      }
-      setModeEdits(nextModeEdits)
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setLoading(false)
     }
-  }
-
-  useEffect(() => {
-    loadSalle()
+    setTableEdits(nextTableEdits)
+    const nextModeEdits = {}
+    for (const mode of modesData) {
+      nextModeEdits[mode.mode_paiement_id] = { libelle: mode.libelle }
+    }
+    setModeEdits(nextModeEdits)
   }, [])
+
+  const { loading, error, setError, reload } = useAdminLoad(
+    fetchSalleData,
+    applySalle,
+  )
 
   async function loadCommandeForOccupation(occupationId) {
     const list = await fetchCommandes({ occupationId })
@@ -129,7 +123,7 @@ function SalleAdmin() {
       if (successMessage) {
         setSuccess(successMessage)
       }
-      await loadSalle()
+      await reload()
       if (selectedOccupationId) {
         await loadCommandeForOccupation(selectedOccupationId)
       }
